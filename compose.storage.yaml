@@ -1,0 +1,19 @@
+name: financeflow-storage
+services:
+  storage:
+    image: postgres:17
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: financeflow
+      POSTGRES_PASSWORD: ${FLOW_PG_PASSWORD:?Set a unique local password}
+    ports:
+      - "127.0.0.1:${FLOW_PG_PORT:-55438}:5432"
+    volumes:
+      - financeflow-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "financeflow"]
+      interval: 2s
+      timeout: 3s
+      retries: 20
+volumes:
+  financeflow-data:

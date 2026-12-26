@@ -1,9 +1,9 @@
 """Operator-only actions for the Odoo workspace."""
 
 import argparse
-import sqlite3
 from datetime import date, timedelta
 
+import storage
 from access import COMPANY
 from app import DB, read, save, sync_mail
 from integrations import gmail, latest, send
@@ -32,7 +32,7 @@ def deliver(db, api, key):
     save(db, key, r, "Delivery reserved. Verify Sent folder if interrupted.")
     db.commit()
     receipt = send(api, r)
-    db.execute("begin immediate")
+    storage.write_lock(db)
     current = read(db)[key]
     if current["status"] == "Sending":
         current["status"] = "Sent"
@@ -62,10 +62,8 @@ if __name__ == "__main__":
             api.list(userId="me", maxResults=1, fields="resultSizeEstimate").execute()
             print("Gmail API connected. No message content imported or sent.")
             raise SystemExit(0)
-        with sqlite3.connect(
-            DB.with_name("odoo.db").as_uri() + "?mode=rw", uri=True
-        ) as db:
-            db.execute("begin immediate")
+        with storage.connect(DB.with_name("odoo.db")) as db:
+            storage.write_lock(db)
             if args.command == "sync":
                 sync_mail(db, api)
             else:

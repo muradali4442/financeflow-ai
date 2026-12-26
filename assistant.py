@@ -8,6 +8,8 @@ from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
 from uuid import uuid4
 
+import storage
+
 
 class PlanError(ValueError):
     pass
@@ -211,7 +213,8 @@ def propose(db, data, actor, rows, model):
         (actor, actor),
     )
     db.execute(
-        "INSERT INTO investigations VALUES (?,?,?)", (p["id"], actor, json.dumps(p))
+        "INSERT INTO investigations(id,actor,body) VALUES (?,?,?)",
+        (p["id"], actor, json.dumps(p)),
     )
     return p
 
@@ -312,7 +315,7 @@ def execute(db, key, actor, read, investigate):
         found.sort(key=lambda i: i["status"] not in ("Dispute", "Review", "Match"))
     if time.monotonic() - start > 120 or p["day"] != str(date.today()):
         raise PlanError("Investigation expired. Try a smaller scope.")
-    db.execute("BEGIN IMMEDIATE")
+    storage.write_lock(db)
     verify()
     persisted = get(db, key, actor)
     if "results" in persisted:

@@ -43,6 +43,10 @@ Open [the dashboard](http://127.0.0.1:8765) and choose **Analyze pending**. Only
 | Summit Supply | Promise to pay | Select a check date and let the scheduler revisit the balance |
 | Lumen Design | Receipt reference TX800 | Compare the matched invoice, amount and currency against the demo ledger |
 
+## PostgreSQL and background workers
+
+The quick start keeps SQLite for offline demos. For the persistent local setup, follow the [migration, worker and rollback guide](docs/storage.md). PostgreSQL stores cases, saved reports, case audit records and queued jobs. The dashboard starts a supervised worker for scheduled checks and approved investigations. Closing the assistant panel does not cancel a queued job. Reopen **Recent investigations** to see its status. The worker never sends email or posts payments.
+
 ## Navigate the dashboard
 
 - Click **Demo workspace** or **Odoo workspace** in the header to inspect connection details and switch this tab. Reloading returns to the server default. Each activated workspace continues scheduled checks while the server runs.
@@ -76,7 +80,7 @@ flowchart TD
   J --> K[Gmail delivery]
 ```
 
-The graph routes each case to a constrained action. The model cannot issue SQL, send mail or reconcile accounts. Case versions prevent stale approvals. SQLite retains decisions across restarts. The dashboard groups outstanding balances by currency and shows aging bands, exposure over 14 days, balance-weighted age and review counts.
+The graph routes each case to a constrained action. The model cannot issue SQL, send mail or reconcile accounts. Case versions prevent stale approvals. The configured store retains decisions across restarts. The dashboard groups outstanding balances by currency and shows aging bands, exposure over 14 days, balance-weighted age and review counts.
 
 **Documents.** Upload a trusted PDF under the case. The extractor reads up to five pages and 6 MB, shows text and attempts to identify an INV reference, transaction ID and amount. Install Poppler and Tesseract for scanned pages. Extraction uses simple patterns and supports a limited set of currency codes. An upload places the case on hold. It never counts as proof of settlement. Document cases require manual resolution outside the mail workflow.
 
@@ -88,7 +92,7 @@ The graph routes each case to a constrained action. The model cannot issue SQL, 
 python app.py --odoo
 ```
 
-The local adapter reads posted, overdue customer invoices across companies through SQL. It bypasses Odoo record rules. Use only in an authorized, isolated development database. The Odoo workspace uses local/odoo.db, separate from local/cases.db. Keep the server running for one-minute checks. The dashboard polls every 30 seconds when idle and flags failed checks. The scheduler rechecks promises and prepares a new draft seven days after a confirmed send if a balance remains. Changed records go to review. It does not send automatically.
+The local adapter reads posted, overdue customer invoices across companies through SQL. It bypasses Odoo record rules. Use only in an authorized, isolated development database. The Odoo and demo workspaces use separate PostgreSQL schemas or, in SQLite mode, local/odoo.db and local/cases.db. Keep the server running for one-minute checks. The dashboard polls every 30 seconds when idle and flags failed checks. The scheduler rechecks promises and prepares a new draft seven days after a confirmed send if a balance remains. Changed records go to review. It does not send automatically.
 
 **Gmail.** Enable Gmail API in your Google Cloud project, create a Desktop OAuth client and save its downloaded JSON as local/credentials.json. Use a test mailbox. Run these commands from a second activated terminal, replacing example IDs with the IDs shown in the dashboard.
 
@@ -108,7 +112,7 @@ python manage.py reconcile 123 456
 
 The arguments are the numeric invoice ID and outstanding journal line ID. The adapter checks for a unique candidate, locks journal lines, validates balances through the Odoo shell and uses the invoice reconciliation method. Partial and foreign-currency matches are excluded. This path requires a compatible Odoo installation. Test on a disposable database before use.
 
-**MCP.** Start the dashboard once to initialize SQLite. Configure a local stdio client with the absolute path to .venv/bin/python and the absolute path to tools_server.py as its only argument. Tools are aging_report, list_cases and case_history. They default to demo data. Set FLOW_ODOO=1 only for a trusted client authorized to see invoice data.
+**MCP.** Start the dashboard once to initialize the chosen store. Configure a local stdio client with the absolute path to .venv/bin/python and the absolute path to tools_server.py as its only argument. Tools are aging_report, list_cases and case_history. They default to demo data. Set FLOW_ODOO=1 only for a trusted client authorized to see invoice data.
 
 ## Verification and limits
 
@@ -120,7 +124,7 @@ LIVE=1 python -m unittest -v
 
 The offline suite uses synthetic data and mocked mail delivery. LIVE adds four example replies evaluated by Ollama. These examples do not establish production accuracy. The suite does not commit Odoo changes or send real mail.
 
-This is a single-user development application bound to loopback. SQLite and OAuth files are unencrypted. Keep local/ private. Avoid hosted tracing with sensitive data. Use fictional data for demonstrations. The default dashboard is unauthenticated. A separate restricted pilot mode supports local user roles. There is no automatic bank feed or always-on daemon.
+This is a single-user development application bound to loopback. No application-level encryption is provided for stored records or OAuth files. Keep local/ private. Avoid hosted tracing with sensitive data. Use fictional data for demonstrations. The default dashboard is unauthenticated. A separate restricted pilot mode supports local user roles. There is no automatic bank feed or always-on daemon.
 
 ### Browser regression check
 

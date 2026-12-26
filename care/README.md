@@ -36,7 +36,7 @@ Open [the interactive API](http://127.0.0.1:8766/docs) or run `care/.venv/bin/py
 - [HTTP contract and transaction](api.py). POST /budgets creates an envelope. POST /budgets/{budget_id}/visits/{visit_id} takes a request UUID, expected version and total minutes. Reuse the UUID only for an identical retry. GET /budgets/{budget_id} returns the ordered history and current balance.
 - [Schema](migrations/versions/001_budget.py). The application appends events. It retains earlier charges and records signed differences. The rate is fixed. Each revised total is rounded half up before subtracting the previous total. A zero duration cancels the visit permanently.
 - [Race tests](test_api.py). Two different €70 visits compete for €100. A PostgreSQL row lock serializes writers for this budget under READ COMMITTED. One succeeds and one gets HTTP 409. Two identical concurrent requests both succeed but produce only one event. An old retry returns the original receipt, so reload the statement for the current balance.
-- [Continuous integration](../.github/workflows/tests.yml). A separate PostgreSQL job tests both migration directions and the HTTP endpoints. The existing receivables dashboard continues to use SQLite.
+- [Continuous integration](../.github/workflows/tests.yml). A separate PostgreSQL job tests both migration directions and the HTTP endpoints. The receivables dashboard supports SQLite and a separate [PostgreSQL store](../docs/storage.md).
 
 ## Operational trade-offs
 

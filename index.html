@@ -917,7 +917,7 @@
           history
             .map(
               (item) =>
-                `<button class="entry" onclick="ask('report','${item.id}')"><span>${esc(item.title)}<small>${companyName(item.company)} · ${esc(new Date(item.created).toLocaleString())}</small></span><em>${item.done ? "Report" : "Plan"}</em></button>`,
+                `<button class="entry" onclick="ask('report','${item.id}')"><span>${esc(item.title)}<small>${companyName(item.company)} · ${esc(new Date(item.created).toLocaleString())}</small></span><em>${item.done ? "Report" : item.job?.state || "Plan"}</em></button>`,
             )
             .join("") || "<small>No investigations yet.</small>";
       } catch (e) {
@@ -977,7 +977,23 @@
           ? "Checking balances and saved evidence…"
           : "Preparing your investigation…";
       try {
-        const p = await callAgent(request);
+        let p = await callAgent(request);
+        while (p.job) {
+          if (p.state === "failed")
+            throw Error(p.error + " · Preview a new plan.");
+          if (!agentBox().open) return;
+          $("#agentStatus").textContent =
+            "Job #" +
+            p.job +
+            " · " +
+            p.state +
+            " · " +
+            p.attempts +
+            " attempts. You may close this panel and reopen Recent investigations.";
+          await new Promise((resolve) => setTimeout(resolve, 1500));
+          if (!agentBox().open) return;
+          p = await callAgent({ action: "report", id: key });
+        }
         displayPlan(p);
         $("#agentStatus").textContent = p.results
           ? "Verified against saved invoice versions. No email or accounting changes."
@@ -1073,7 +1089,7 @@
  <p>Choose the data source for this tab. The two workspaces keep separate invoices and approvals.</p>
  <button class="entry" onclick="syncNow('demo')" ${live ? "" : "disabled"}><span>Demo workspace<small>Fictional customers · no external services</small></span>${live ? "Switch →" : "Active"}</button>
  <button class="entry" onclick="syncNow('odoo')" ${live ? "disabled" : ""}><span>Odoo workspace<small>Live balances · local odoo_dev database</small></span>${live ? "Active" : "Switch →"}</button>
- <h3>Connections</h3><p>${live ? "Odoo · " + (state.health.failed ? "Last check failed" : "Last successful check " + esc(new Date(state.health.checked).toLocaleString())) : "Demo · local SQLite"}</p>
+ <h3>Connections</h3><p>${live ? "Odoo · " + (state.health.failed ? "Last check failed" : "Last successful check " + esc(new Date(state.health.checked).toLocaleString())) : "Demo · "+(state.health.backend||"SQLite")}</p>
  <p>Gmail · ${live ? (state.mailConfigured ? "Configured · manual import" : "Not configured") : "Unavailable in Demo"}</p>
  <p>Ollama · ${esc(state.model)}</p><small>Sync now checks balances. It never imports mail, sends reminders or posts accounting entries.</small>
  <div class="actions"><button class="primary" onclick="syncNow()">Sync now</button>${live ? '<a href="http://127.0.0.1:8069/odoo/invoicing" target="_blank" rel="noopener noreferrer">Open Odoo ↗</a>' : ""}</div>`
@@ -1142,12 +1158,22 @@
 
     function updateHealth() {
       const { health } = state;
-      $("#health").className = health.failed ? "warn" : "";
+      $("#health").className =
+        health.failed || health.online === false || health.failures
+          ? "warn"
+          : "";
       $("#health").textContent =
         (health.failed ? "Balance check failed. Showing previous data. " : "") +
         "Last checked " +
         new Date(health.checked).toLocaleTimeString() +
-        " · Updates every minute";
+        (health.backend
+          ? " · PostgreSQL · Worker " +
+            (health.online ? "online" : "offline") +
+            " · " +
+            health.pending +
+            " pending" +
+            (health.failures ? " · " + health.failures + " failed in 24h" : "")
+          : " · Updates every minute");
     }
     function render() {
       const { analytics, rows, health } = state;

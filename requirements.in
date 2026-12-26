@@ -3,3 +3,4 @@ mcp>=1.12,<2
 pypdf>=6
 google-api-python-client>=2
 google-auth-oauthlib>=1
+psycopg[binary]==3.3.11

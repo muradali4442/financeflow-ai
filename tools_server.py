@@ -1,10 +1,10 @@
 """Local read-only MCP tools. Demo by default."""
 
 import os
-import sqlite3
 
 from mcp.server.fastmcp import FastMCP
 
+import storage
 from access import COMPANY
 from app import DB, analytics, read
 
@@ -13,7 +13,7 @@ server = FastMCP("FinanceFlow")
 
 def rows():
     path = DB.with_name("odoo.db") if os.getenv("FLOW_ODOO") == "1" else DB
-    with sqlite3.connect(path.as_uri() + "?mode=ro", uri=True) as db:
+    with storage.connect(path, readonly=True) as db:
         return read(db)
 
 

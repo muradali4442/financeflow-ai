@@ -2,7 +2,6 @@ import base64
 import json
 import logging
 import os
-import sqlite3
 import threading
 import time
 import urllib.request
@@ -14,6 +13,8 @@ from typing import TypedDict
 from langgraph.graph import END, START, StateGraph
 
 import assistant
+import jobs
+import storage
 from access import COMPANY, DIRECTORY, ROLES, authenticate
 from integrations import extract, gmail, latest
 from odoo import snapshot
@@ -225,14 +226,13 @@ def seed(db, source="demo"):
     for row in rows:
         row.update(source=source, status="Pending", note="", trace=[], version=0)
         db.execute(
-            "insert or ignore into cases values (?,?)",
+            "insert into cases values (?,?) on conflict(id) do nothing",
             (source + row["key"], json.dumps(row)),
         )
 
 
 def action(db, data):
-    if not db.in_transaction:
-        db.execute("begin immediate")
+    storage.write_lock(db)
     key = data["id"]
     r = json.loads(
         db.execute("select body from cases where id=?", (key,)).fetchone()[0]
@@ -314,18 +314,26 @@ def checked(source=None):
 def refresh_workspace(source):
     live = source == "odoo"
     try:
-        with sqlite3.connect(workspace(source)) as db:
-            db.execute(
-                "create table if not exists cases(id text primary key,body text)"
-            )
+        with storage.connect(workspace(source)) as db:
+            if not isinstance(db, storage.Postgres):
+                db.execute(
+                    "create table if not exists cases(id text primary key,body text)"
+                )
             if not live:
                 seed(db)
                 db.commit()
             tick(db, live)
+            if isinstance(db, storage.Postgres):
+                db.execute(
+                    "UPDATE runtime SET active=true,last_check=clock_timestamp(),failed=false,next_check=clock_timestamp()+interval '60 seconds'"
+                )
         checked(source)
     except Exception:
         if source in health:
             health[source]["failed"] = True
+        if storage.enabled(DB):
+            with storage.pg(DB.parent, source) as conn:
+                conn.execute("UPDATE runtime SET failed=true")
         raise
 
 
@@ -339,12 +347,12 @@ def payload(source, data, actor="local", role="owner"):
         raise ValueError()
     count = None
     configured = (DB.parent / "token.json").is_file()
-    with sqlite3.connect(workspace(source)) as db:
+    with storage.connect(workspace(source)) as db:
         if command == "gmail":
             if source != "odoo" or not configured:
                 raise ValueError()
             refresh_workspace(source)
-            db.execute("begin immediate")
+            storage.write_lock(db)
             count = sync_mail(db, gmail())
         elif data and command != "sync":
             action(db, data)
@@ -356,10 +364,15 @@ def payload(source, data, actor="local", role="owner"):
                 (stamp(), actor, command, data["id"], data["version"]),
             )
         rows = read(db)
+        info = (
+            jobs.metrics(db.conn)
+            if isinstance(db, storage.Postgres)
+            else health[source]
+        )
     return dict(
         rows=rows,
         model=MODEL,
-        health=health[source],
+        health=info,
         source=source,
         today=str(TODAY()),
         analytics=analytics(rows),
@@ -374,8 +387,10 @@ def payload(source, data, actor="local", role="owner"):
 def agent_request(source, data, actor):
     if source not in health:
         raise assistant.PlanError("Refresh this workspace first.")
-    with sqlite3.connect(workspace(source)) as db:
-        assistant.setup(db)
+    with storage.connect(workspace(source)) as db:
+        pg = isinstance(db, storage.Postgres)
+        if not pg:
+            assistant.setup(db)
         cmd = data["action"]
         if cmd == "history":
             return [
@@ -383,6 +398,7 @@ def agent_request(source, data, actor):
                     id=k,
                     **{f: p[f] for f in ("title", "company", "created")},
                     done="results" in p,
+                    job=jobs.status(db.conn, actor, k) if pg else None,
                 )
                 for k, raw in db.execute(
                     "SELECT id,body FROM investigations WHERE actor=? ORDER BY rowid DESC LIMIT 10",
@@ -391,12 +407,22 @@ def agent_request(source, data, actor):
                 for p in [json.loads(raw)]
             ]
         if cmd == "report":
-            return assistant.get(db, data["id"], actor)
-        if health[source]["failed"]:
+            plan = assistant.get(db, data["id"], actor)
+            if pg and "results" not in plan:
+                job = jobs.status(db.conn, actor, plan["id"])
+                if job:
+                    return job
+            return plan
+        if (jobs.metrics(db.conn) if pg else health[source])["failed"]:
             raise assistant.PlanError("Balance check failed. Sync before analysis.")
         if cmd == "propose":
             return assistant.propose(db, data, actor, read(db), MODEL)
         if cmd == "execute":
+            if pg:
+                plan = assistant.get(db, data["id"], actor)
+                if "results" in plan:
+                    return plan
+                return jobs.enqueue(db.conn, actor, plan["id"])
             if source == "odoo":
                 with lock:
                     refresh_workspace(source)
@@ -530,11 +556,14 @@ def read(db):
 def save(db, key, r, event):
     r["trace"].append(event)
     r["version"] += 1
-    db.execute("insert or replace into cases values (?,?)", (key, json.dumps(r)))
+    db.execute(
+        "insert into cases values (?,?) on conflict(id) do update set body=excluded.body",
+        (key, json.dumps(r)),
+    )
 
 
 def tick(db, live=False):
-    db.execute("begin immediate")
+    storage.write_lock(db)
     rows = read(db)
     if live:
         fresh = {"odoo" + x["key"]: x for x in snapshot()}
@@ -603,9 +632,21 @@ if __name__ == "__main__":
         raise SystemExit("Create a pilot user first with access.py")
     if live:
         DB = DB.with_name("odoo.db")
-    refresh_workspace(default_source())
+    try:
+        refresh_workspace(default_source())
+    except Exception:
+        if not storage.enabled(DB):
+            raise
+        with storage.pg(DB.parent, default_source()) as conn:
+            if not conn.execute("SELECT active FROM runtime").fetchone()[0]:
+                raise
+        health[default_source()] = {"failed": True}
+        logging.warning("Using cached data until balance refresh recovers")
     server = ThreadingHTTPServer(
         ("127.0.0.1", int(os.getenv("FLOW_PORT", "8765"))), Handler
     )
-    threading.Thread(target=scheduler, daemon=True).start()
+    if not storage.enabled(DB):
+        threading.Thread(target=scheduler, daemon=True).start()
+    elif os.getenv("FLOW_EXTERNAL_WORKER") != "1":
+        threading.Thread(target=jobs.supervise, daemon=True).start()
     server.serve_forever()
