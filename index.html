@@ -996,8 +996,20 @@
       agentBox().showModal();
       loadHistory();
     }
+    async function apiFetch(...args) {
+      const response = await fetch(...args);
+      if (
+        response.status === 401 ||
+        (response.status === 403 && state?.managed)
+      ) {
+        document.body.innerHTML =
+          '<main><h1>Session ended</h1><a href="/">Sign in again</a></main>';
+        throw Error("Session ended");
+      }
+      return response;
+    }
     async function callAgent(body) {
-      const res = await fetch("/agent/" + state.source, {
+      const res = await apiFetch("/agent/" + state.source, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(body),
@@ -1206,11 +1218,14 @@
           "<p>Company " +
           esc(state.company) +
           " · " +
-          esc(state.actor) +
+          esc(state.account || state.actor) +
           " · " +
           esc(state.role) +
           "</p><p>Restricted pilot · Odoo balances only. Gmail, uploads and demo switching are disabled.</p>";
       }
+      if (type === "workspace" && state.managed)
+        $("#panelBody").innerHTML +=
+          '<form method="post" action="/logout"><button type="submit">Sign out of FinanceFlow</button></form>';
       if (type === "workspace" && state.health.completed != null) {
         const h = state.health;
         $("#panelBody").innerHTML +=
@@ -1284,7 +1299,9 @@
     }
     function render() {
       const { analytics, rows, health } = state;
-      $("#model").textContent = "Local model  ·  " + state.model;
+      $("#model").textContent = state.managed
+        ? "Company " + state.company + " · " + state.role
+        : "Local model  ·  " + state.model;
       $("#source").textContent =
         state.source === "demo" ? "Demo workspace" : "Odoo workspace";
       $("#inbox").textContent =
@@ -1481,7 +1498,7 @@
       }
     };
     async function request(data, target = state?.source) {
-      const res = await fetch(
+      const res = await apiFetch(
         endpoint(target),
         data
           ? {
@@ -1667,7 +1684,7 @@
         return;
       const before = state;
       try {
-        const next = await (await fetch(endpoint())).json();
+        const next = await (await apiFetch(endpoint())).json();
         if (
           running ||
           before !== state ||

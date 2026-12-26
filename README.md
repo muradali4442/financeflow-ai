@@ -6,6 +6,8 @@
 
 An accounts receivable assistant for small teams using Odoo. It checks overdue balances, reads customer replies with a local language model and pauses reminders when a payment or dispute needs investigation.
 
+[Managed sign-in lab](docs/managed.md) · HTTPS, OpenID Connect, a company-scoped Odoo feed, encrypted PostgreSQL backups and local evaluation.
+
 In the [company pilot](docs/pilot.md), analysts submit reminder drafts for independent review. Reviewers can return them with feedback or approve the exact wording for a local outbox. The workspace menu shows worker performance. Run `python evaluate_agent.py` to check the local model on synthetic invoices.
 
 ![FinanceFlow dashboard with fictional accounts and a matched payment and execution timeline](docs/dashboard.png)

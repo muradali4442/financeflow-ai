@@ -1,5 +1,7 @@
 """Small synthetic regression set. No customer data or external writes."""
 
+import argparse
+from pathlib import Path
 import json
 import re
 
@@ -34,9 +36,28 @@ CASES = [
 ]
 
 
-def evaluate():
+def business_cases(path):
+    """Local approved JSONL only. Keep invoice references and text out of reports."""
+    rows = []
+    for number, line in enumerate(path.read_text().splitlines(), 1):
+        case = json.loads(line)
+        if (
+            case["expected"] not in {"Review", "Draft", "Dispute", "Promise", "Match"}
+            or not isinstance(case["reply"], str)
+            or not isinstance(case["credits"], list)
+        ):
+            raise ValueError(f"Invalid case {number}")
+        rows.append(
+            (f"business-{number}", case["reply"], case["expected"], case["credits"])
+        )
+    if not rows:
+        raise ValueError("No cases")
+    return rows
+
+
+def evaluate(cases=CASES, invoices=None):
     results = []
-    for key, reply, expected, credits in CASES:
+    for key, reply, expected, credits in cases:
         row = {
             "ref": "INV-105",
             "client": "Example",
@@ -47,6 +68,15 @@ def evaluate():
             "credits": credits,
             "reply": reply,
         }
+        if invoices is not None:
+            invoice = invoices[len(results)]
+            row.update(
+                source="odoo",
+                amount=invoice["amount"],
+                currency=invoice["currency"],
+                due=invoice["due"],
+                ref=f"TEST-{len(results)}",
+            )
         status, note, _ = app.investigate(row)
         run = row["runs"][-1]
         results.append(
@@ -74,7 +104,38 @@ def evaluate():
 
 
 if __name__ == "__main__":
-    report = evaluate()
+    parser = argparse.ArgumentParser()
+    inputs = parser.add_mutually_exclusive_group()
+    inputs.add_argument("--approved-jsonl", type=Path)
+    inputs.add_argument("--development-feed", action="store_true")
+    args = parser.parse_args()
+    if args.development_feed:
+        import feed
+
+        examples = [
+            ("", "Draft", []),
+            ("We have transferred the balance yesterday.", "Review", []),
+            ("We were charged twice. Please correct the invoice.", "Dispute", []),
+            ("We will pay next Friday.", "Promise", []),
+            ("Payment was sent.", "Review", [1, 2]),
+        ]
+        invoices = feed.load()
+        if not invoices:
+            parser.error("Empty feed")
+        report = evaluate(
+            [
+                (f"development-{i + 1}", *examples[i % len(examples)])
+                for i in range(len(invoices))
+            ],
+            invoices,
+        )
+    elif args.approved_jsonl:
+        rows = business_cases(args.approved_jsonl)
+        report = evaluate(
+            rows, [{"amount": 650, "currency": "USD", "due": "2026-01-01"}] * len(rows)
+        )
+    else:
+        report = evaluate()
     print(json.dumps(report, indent=2))
     raise SystemExit(
         int(

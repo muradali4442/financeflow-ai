@@ -671,6 +671,8 @@ if __name__ == "__main__":
 
     DB.parent.mkdir(exist_ok=True, mode=0o700)
     live = "--odoo" in sys.argv or bool(COMPANY)
+    if COMPANY and (DIRECTORY / "oidc.json").exists():
+        raise SystemExit("Use launch-managed.sh for this profile")
     if COMPANY and not (DIRECTORY / "users.json").exists():
         raise SystemExit("Create a pilot user first with access.py")
     if live:

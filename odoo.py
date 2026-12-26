@@ -1,16 +1,25 @@
 """Local Compose adapter. Only the explicit CLI approval path can commit."""
 
 import json
+import os
 import subprocess
 from pathlib import Path
 
-from access import COMPANY
+from access import COMPANY, DIRECTORY
 
 ROOT = Path(__file__).parent
 DATABASE = "odoo_dev"
 
 
 def snapshot():
+    if os.getenv("FLOW_FEED") or (DIRECTORY / "oidc.json").exists():
+        from feed import load
+
+        return load()
+    return development_snapshot()
+
+
+def development_snapshot():
     scope = f"AND m.company_id={int(COMPANY)}" if COMPANY else ""
     query = f"""BEGIN READ ONLY;
     SELECT coalesce(json_agg(r),'[]') FROM (

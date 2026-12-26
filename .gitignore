@@ -10,3 +10,8 @@ __pycache__/
 *.dump
 postgres.json
 storage.env
+
+*.ffbackup
+*.key
+lab-passwords.json
+oidc.json
