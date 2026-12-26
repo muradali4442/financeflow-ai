@@ -4,6 +4,7 @@ import logging
 import os
 import sqlite3
 import threading
+import time
 import urllib.request
 from datetime import date, datetime, timedelta
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -12,7 +13,7 @@ from typing import TypedDict
 
 from langgraph.graph import END, START, StateGraph
 
-from integrations import extract
+from integrations import extract, gmail, latest
 from odoo import snapshot
 
 ROOT = Path(__file__).parent
@@ -160,9 +161,46 @@ graph = build_graph()
 
 
 def investigate(r, chooser=choose):
-    return graph.invoke({"row": r}, config={"configurable": {"chooser": chooser}})[
-        "result"
-    ]
+    start = time.perf_counter()
+    result = graph.invoke({"row": r}, config={"configurable": {"chooser": chooser}})
+    status, note, trace = result["result"]
+    duration = round((time.perf_counter() - start) * 1000, 1)
+    tool = result["tool"]
+    engine = "Rules" if tool in ("ledger", "draft") else MODEL
+    r.setdefault("runs", []).append(
+        dict(
+            at=stamp(),
+            ms=duration,
+            tool=tool,
+            engine=engine,
+            status=status,
+            steps=trace.copy(),
+        )
+    )
+    return status, note, trace
+
+
+def stamp():
+    return datetime.now().astimezone().isoformat(timespec="seconds")
+
+
+def sync_mail(db, api):
+    count = 0
+    for k, r in read(db).items():
+        if r["source"] != "odoo" or r["status"] in ("Closed", "Sending"):
+            continue
+        incoming = latest(api, r)
+        if not incoming or incoming[0] == r.get("message"):
+            continue
+        r["message"], r["reply"] = incoming
+        r["received"] = stamp()
+        r["mail_body"] = r["reply"]
+        r.pop("followup", None)
+        r["status"], r["note"], events = investigate(r)
+        r["trace"] += events
+        save(db, k, r, "Gmail reply imported")
+        count += 1
+    return count
 
 
 def seed(db, source="demo"):
@@ -254,11 +292,69 @@ def action(db, data):
 DB = ROOT / "local/cases.db"
 
 
-health = {"checked": None, "failed": False}
+health = {}
 
 
-def checked():
-    health.update(checked=datetime.now().astimezone().isoformat(), failed=False)
+def default_source():
+    return "odoo" if DB.name == "odoo.db" else "demo"
+
+
+def workspace(source):
+    return DB.with_name("odoo.db" if source == "odoo" else "cases.db")
+
+
+def checked(source=None):
+    health[source or default_source()] = dict(checked=stamp(), failed=False)
+
+
+def refresh_workspace(source):
+    live = source == "odoo"
+    try:
+        with sqlite3.connect(workspace(source)) as db:
+            db.execute(
+                "create table if not exists cases(id text primary key,body text)"
+            )
+            if not live:
+                seed(db)
+                db.commit()
+            tick(db, live)
+        checked(source)
+    except Exception:
+        if source in health:
+            health[source]["failed"] = True
+        raise
+
+
+def payload(source, data):
+    if source not in ("demo", "odoo"):
+        raise ValueError()
+    command = data.get("action")
+    if command == "sync":
+        refresh_workspace(source)
+    if source not in health:
+        raise ValueError()
+    count = None
+    configured = (DB.parent / "token.json").is_file()
+    with sqlite3.connect(workspace(source)) as db:
+        if command == "gmail":
+            if source != "odoo" or not configured:
+                raise ValueError()
+            refresh_workspace(source)
+            db.execute("begin immediate")
+            count = sync_mail(db, gmail())
+        elif data and command != "sync":
+            action(db, data)
+        rows = read(db)
+    return dict(
+        rows=rows,
+        model=MODEL,
+        health=health[source],
+        source=source,
+        today=str(TODAY()),
+        analytics=analytics(rows),
+        mailConfigured=configured and source == "odoo",
+        imported=count,
+    )
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -268,31 +364,26 @@ class Handler(BaseHTTPRequestHandler):
         if self.path == "/" and not post:
             body = (ROOT / "index.html").read_bytes()
             mime = "text/html; charset=utf-8"
-        elif self.path == "/cases":
+        elif self.path in ("/cases", "/cases/demo", "/cases/odoo"):
             if post and self.headers.get("Content-Type") != "application/json":
                 return self.send_error(403)
             try:
-                with lock, sqlite3.connect(DB) as db:
-                    if post:
-                        data = json.loads(
-                            self.rfile.read(
-                                min(int(self.headers["Content-Length"]), 8200000)
-                            )
+                source = (
+                    default_source()
+                    if self.path == "/cases"
+                    else self.path.split("/")[-1]
+                )
+                data = (
+                    json.loads(
+                        self.rfile.read(
+                            min(int(self.headers["Content-Length"]), 8200000)
                         )
-                        action(db, data)
-                    rows = {
-                        k: json.loads(v) for k, v in db.execute("select * from cases")
-                    }
-                    body = json.dumps(
-                        dict(
-                            rows=rows,
-                            model=MODEL,
-                            health=health,
-                            source="demo" if DB.name == "cases.db" else "odoo",
-                            today=str(TODAY()),
-                            analytics=analytics(rows),
-                        )
-                    ).encode()
+                    )
+                    if post
+                    else {}
+                )
+                with lock:
+                    body = json.dumps(payload(source, data)).encode()
                 mime = "application/json"
             except Exception:
                 return self.send_error(409, "Check date or reload case")
@@ -368,23 +459,22 @@ def tick(db, live=False):
             TODAY()
         ):
             r.pop("followup", None)
-            r["status"], r["note"], events = investigate(dict(r, reply=""))
+            r["status"], r["note"], events = investigate(
+                dict(r, reply="", runs=r.setdefault("runs", []))
+            )
             r["trace"] += events
             save(db, k, r, "Follow-up due • balance still overdue")
 
 
-def scheduler(live):
-    import time
-
+def scheduler():
     while True:
         time.sleep(60)
-        try:
-            with lock, sqlite3.connect(DB) as db:
-                tick(db, live)
-            checked()
-        except Exception:
-            health["failed"] = True
-            logging.exception("Balance refresh failed")
+        with lock:
+            for source in list(health):
+                try:
+                    refresh_workspace(source)
+                except Exception:
+                    logging.warning("%s balance refresh failed", source)
 
 
 if __name__ == "__main__":
@@ -394,13 +484,7 @@ if __name__ == "__main__":
     live = "--odoo" in sys.argv
     if live:
         DB = DB.with_name("odoo.db")
-    with sqlite3.connect(DB) as db:
-        db.execute("create table if not exists cases(id text primary key,body text)")
-        if not live:
-            seed(db)
-            db.commit()
-        tick(db, live)
-    checked()
+    refresh_workspace(default_source())
     server = ThreadingHTTPServer(("127.0.0.1", 8765), Handler)
-    threading.Thread(target=scheduler, args=(live,), daemon=True).start()
+    threading.Thread(target=scheduler, daemon=True).start()
     server.serve_forever()

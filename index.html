@@ -495,6 +495,111 @@
         max-width: 45%;
       }
     }
+
+    nav button {
+      background: #26464e;
+      color: #dbfff5;
+      border: 1px solid #456169;
+      padding: 8px 11px;
+    }
+    nav button:hover {
+      background: #385960;
+    }
+    #source:after {
+      content: "⌄";
+      margin-left: 3px;
+    }
+    a {
+      font-weight: 600;
+      color: #087662;
+      text-decoration: none;
+      font-size: 13px;
+    }
+    a:hover {
+      text-decoration: underline;
+    }
+    dialog {
+      border: none;
+      border-radius: 18px;
+      padding: 24px;
+      color: inherit;
+      width: min(460px, 94%);
+      max-height: 88vh;
+      box-shadow: 0 20px 90px #082a3440;
+    }
+    dialog::backdrop {
+      background: #102e3680;
+    }
+    #panelBody {
+      display: grid;
+      gap: 14px;
+      margin-top: 18px;
+      overflow-wrap: anywhere;
+    }
+    #panelBody h3 {
+      margin-top: 8px;
+    }
+    .entry {
+      white-space: normal;
+      text-align: left;
+      justify-content: space-between;
+      padding: 15px;
+      overflow-wrap: anywhere;
+    }
+    .entry small {
+      font-weight: 400;
+      margin-top: 4px;
+    }
+    .entry:disabled {
+      opacity: 1;
+      background: #e6f7f1;
+      color: #076959;
+      border-color: #94cebf;
+    }
+    .runs summary + small {
+      margin-top: 10px;
+    }
+    .runs ol {
+      border-left: 2px solid #c9e6de;
+      padding: 0 0 0 16px;
+      margin-left: 6px;
+      list-style: none;
+    }
+    .runs li {
+      position: relative;
+      margin: 12px 0;
+    }
+    .runs li:before {
+      content: "";
+      position: absolute;
+      left: -22px;
+      top: 5px;
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: #128371;
+      box-shadow: 0 0 0 3px white;
+    }
+    @media (max-width: 600px) {
+      nav {
+        flex-wrap: wrap;
+        padding: 10px 0;
+        gap: 6px;
+      }
+      nav button {
+        font-size: 12px;
+        padding: 6px 9px;
+      }
+      .brand {
+        font-size: 16px;
+      }
+      .brand svg {
+        width: 24px;
+      }
+      nav .actions {
+        gap: 5px;
+      }
+    }
   </style>
   <header>
     <nav>
@@ -510,7 +615,9 @@
         >FinanceFlow
       </div>
       <div class="actions">
-        <small id="model"></small><span id="source"></span>
+        <small id="model"></small
+        ><button onclick="openPanel('inbox')" id="inbox">Inbox</button
+        ><button onclick="openPanel('workspace')" id="source">Workspace</button>
       </div>
     </nav>
   </header>
@@ -522,11 +629,12 @@
       </div>
       <div class="actions">
         <button
-          onclick="refresh()"
-          aria-label="Refresh"
-          title="Refresh"
+          onclick="syncNow()"
+          aria-label="Sync now"
+          title="Check balances now"
           data-icon="refresh"
-        ></button
+        >
+          Sync now</button
         ><button onclick="exportCSV()" data-icon="download">Export CSV</button
         ><button class="primary" id="batch" onclick="runAll()" data-icon="play">
           Analyze pending
@@ -568,6 +676,15 @@
       <article id="detail"></article>
     </section>
   </main>
+  <dialog aria-labelledby="panelTitle">
+    <div class="row">
+      <h2 id="panelTitle"></h2>
+      <button aria-label="Close" onclick="this.closest('dialog').close()">
+        ✕
+      </button>
+    </div>
+    <div id="panelBody"></div>
+  </dialog>
   <div role="status" id="notice"></div>
   <script>
     const $ = (s) => document.querySelector(s),
@@ -625,6 +742,141 @@
       $("#notice").textContent = t;
       timer = setTimeout(() => ($("#notice").textContent = ""), 4500);
     }
+    function endpoint(source = state?.source) {
+      return source ? "/cases/" + source : "/cases";
+    }
+    function timeline(r) {
+      const names = {
+        draft: "Prepare reminder",
+        ledger: "Check posted credits",
+        lookup_payment: "Look up payment",
+        review_dispute: "Flag a dispute",
+        track_promise: "Track payment promise",
+        human_review: "Request human review",
+        offline: "Model unavailable",
+      };
+      const runs = (r.runs || []).slice().reverse();
+      return (
+        '<details open class="runs"><summary>Agent timeline</summary>' +
+        (runs
+          .map((run, i) => {
+            const body = `<small>${esc(new Date(run.at).toLocaleString())} · ${run.ms} ms</small>
+ <ol><li><b>Balance check</b><small>${esc(run.steps[0])}</small></li>
+ <li><b>${esc(names[run.tool] || run.tool)}</b><small>${esc(run.engine)} · ${esc(run.tool)}</small>${run.steps
+   .slice(1)
+   .filter((t) => !t.includes(" → "))
+   .map((t) => "<small>" + esc(t) + "</small>")
+   .join("")}</li>
+ <li><b>Result</b> <em class="${run.status}">${run.status}</em></li></ol>`;
+            return i
+              ? "<details><summary>" +
+                  esc(new Date(run.at).toLocaleString()) +
+                  " · " +
+                  esc(run.status) +
+                  "</summary>" +
+                  body +
+                  "</details>"
+              : body;
+          })
+          .join("") ||
+          (r.trace.length
+            ? "<small>Earlier activity · timing unavailable</small><ol>" +
+              r.trace.map((step) => "<li>" + esc(step) + "</li>").join("") +
+              "</ol>"
+            : "<small>Analyze this invoice to record a run.</small>")) +
+        "</details>"
+      );
+    }
+    function openPanel(type) {
+      if (!state || running) return;
+      const live = state.source === "odoo",
+        d = $("dialog");
+      const all = Object.entries(state.rows).filter(
+        ([, r]) => r.status !== "Closed",
+      );
+      const mail = all
+        .filter(([, r]) => r.message)
+        .sort((a, b) =>
+          (b[1].received || "").localeCompare(a[1].received || ""),
+        );
+      const alerts = all.filter(
+        ([, r]) =>
+          review.includes(r.status) ||
+          r.status === "Outbox" ||
+          (r.followup && r.followup <= state.today),
+      );
+      const entries = (items, inbox) =>
+        items
+          .map(
+            ([key, r]) =>
+              `<button class="entry" onclick="jump('${key}')"><span><strong>${esc(r.client)} · ${esc(r.ref)}</strong><small>${esc((inbox ? r.mail_body || r.reply : r.status === "Outbox" ? "Approved locally · not sent" : r.note).slice(0, 160))}</small></span><em class="${r.status}">${r.status}</em></button>`,
+          )
+          .join("");
+      $("#panelTitle").textContent =
+        type === "workspace" ? "Manage workspace" : "Inbox & alerts";
+      $("#panelBody").innerHTML =
+        type === "workspace"
+          ? `
+ <p>Choose the data source for this tab. The two workspaces keep separate invoices and approvals.</p>
+ <button class="entry" onclick="syncNow('demo')" ${live ? "" : "disabled"}><span>Demo workspace<small>Fictional customers · no external services</small></span>${live ? "Switch →" : "Active"}</button>
+ <button class="entry" onclick="syncNow('odoo')" ${live ? "disabled" : ""}><span>Odoo workspace<small>Live balances · local odoo_dev database</small></span>${live ? "Active" : "Switch →"}</button>
+ <h3>Connections</h3><p>${live ? "Odoo · " + (state.health.failed ? "Last check failed" : "Last successful check " + esc(new Date(state.health.checked).toLocaleString())) : "Demo · local SQLite"}</p>
+ <p>Gmail · ${live ? (state.mailConfigured ? "Configured · manual import" : "Not configured") : "Unavailable in Demo"}</p>
+ <p>Ollama · ${esc(state.model)}</p><small>Sync now checks balances. It never imports mail, sends reminders or posts accounting entries.</small>
+ <div class="actions"><button class="primary" onclick="syncNow()">Sync now</button>${live ? '<a href="http://127.0.0.1:8069/odoo/invoicing" target="_blank" rel="noopener noreferrer">Open Odoo ↗</a>' : ""}</div>`
+          : `<h3>Gmail · invoice replies</h3>
+ <small>${live ? "Import the latest matching inbox reply per open invoice by sender and invoice subject. New replies are saved locally, analyzed and replace prior decisions, including unsent approvals. No mail is sent." : "Switch to Odoo to import matching Gmail replies."}</small>
+ ${live && state.mailConfigured ? '<button class="primary" onclick="importMail()">Import Gmail replies</button>' : live ? "<small>Connect Gmail with python manage.py connect.</small>" : ""}
+ ${entries(mail, true) || "<p>No imported replies.</p>"}
+ <h3>Notifications · ${alerts.length}</h3>${state.health.failed ? '<p class="warn">Balance refresh failed. Check your connection.</p>' : ""}
+ ${entries(alerts, false) || "<p>No invoices need attention.</p>"}`;
+      if (!d.open) d.showModal();
+    }
+    function resetFilters() {
+      $("input[type=search]").value = "";
+      $("#filter").value = "Open";
+    }
+    function jump(key) {
+      $("dialog").close();
+      resetFilters();
+      id = key;
+      currency = state.rows[key].currency;
+      render();
+      $("#detail").scrollIntoView({ block: "nearest" });
+    }
+    function syncNow(target = state.source) {
+      $("dialog").close();
+      busy(async () => {
+        notify(
+          target === "odoo"
+            ? "Checking Odoo balances…"
+            : "Refreshing demo data…",
+        );
+        await request({ action: "sync" }, target);
+        notify(
+          (target === "odoo" ? "Odoo" : "Demo") +
+            " updated · " +
+            Object.values(state.rows).filter((r) => r.status !== "Closed")
+              .length +
+            " open invoices",
+        );
+      });
+    }
+    function importMail() {
+      if (
+        !confirm(
+          "Check Gmail for invoice replies? New replies update local cases and invalidate prior approvals.",
+        )
+      )
+        return;
+      $("dialog").close();
+      busy(async () => {
+        notify("Checking Gmail…");
+        await request({ action: "gmail" });
+        notify("Imported " + state.imported + " new replies.");
+      });
+    }
+
     function updateHealth() {
       const { health } = state;
       $("#health").className = health.failed ? "warn" : "";
@@ -639,6 +891,16 @@
       $("#model").textContent = "Local model  ·  " + state.model;
       $("#source").textContent =
         state.source === "demo" ? "Demo workspace" : "Odoo workspace";
+      $("#inbox").textContent =
+        "Inbox · " +
+        Object.values(rows).filter(
+          (r) =>
+            r.status !== "Closed" &&
+            (r.message ||
+              review.includes(r.status) ||
+              r.status === "Outbox" ||
+              (r.followup && r.followup <= state.today)),
+        ).length;
       updateHealth();
       const units = [...new Set(Object.values(rows).map((r) => r.currency))];
       if (!units.includes(currency)) currency = units[0];
@@ -721,6 +983,7 @@
         d = edits.get(id),
         stale = d && d.version !== r.version;
       panel.innerHTML = `<div class="row"><div><small>${esc(r.ref)} · ${esc(id)}</small><h2>${esc(r.client)}</h2></div><em class="${r.status}">${r.status}</em></div>
+ ${r.source === "odoo" ? `<a href="http://127.0.0.1:8069/odoo/invoicing/${encodeURIComponent(r.key)}" target="_blank" rel="noopener noreferrer">Open in Odoo ↗</a>` : ""}
  <div class="row money"><div><small>${r.status === "Closed" ? "Last balance" : "Outstanding"}</small><strong>${money(r.amount)}</strong></div><div><small>Due date</small><strong>${new Date(r.due + "T12:00:00").toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}</strong></div><div><small>${r.followup ? "Next check" : "Overdue"}</small><strong>${r.followup || (r.status === "Closed" ? "—" : age(r) + " days")}</strong></div></div>
  <div class="row"><label for="reply"><b>Customer reply</b></label><button class="link" id="discard" onclick="discard()">Discard edits</button></div>
  <textarea rows="2" id="reply" maxlength="3000" placeholder="No reply supplied" ${frozen ? "disabled" : ""}>${esc(d?.reply ?? r.reply)}</textarea>
@@ -732,7 +995,7 @@
  ${r.status === "Outbox" && !stale ? '<button onclick="act(&quot;recall&quot;)">Return to drafts</button>' : ""}
  ${frozen || stale ? "" : '<details><summary>Inspect invoice or receipt PDF</summary><small>Trusted PDFs only · 5 pages · 6 MB maximum</small><input type="file" accept="application/pdf" onchange="upload(this)"></details>'}
  ${r.document ? "<pre>" + esc(JSON.stringify(r.document, null, 2)) + "</pre>" : ""}
- <details open><summary>Activity · ${r.trace.length}</summary><ol>${r.trace
+ ${timeline(r)}<details><summary>Activity · ${r.trace.length}</summary><ol>${r.trace
    .slice()
    .reverse()
    .map((t) => "<li>" + esc(t) + "</li>")
@@ -772,9 +1035,9 @@
         e.returnValue = true;
       }
     };
-    async function request(data) {
+    async function request(data, target = state?.source) {
       const res = await fetch(
-        "/cases",
+        endpoint(target),
         data
           ? {
               method: "POST",
@@ -783,13 +1046,25 @@
             }
           : {},
       );
+      if (!res.ok && data?.action === "sync")
+        throw Error(
+          "Sync failed. Check Docker and PostgreSQL. Workspace unchanged.",
+        );
+      if (!res.ok && data?.action === "gmail")
+        throw Error("Import failed. Check Gmail authorization and Odoo.");
       if (!res.ok)
         throw Error(
           data?.action === "pdf"
             ? "Could not read PDF. Check file or refresh the case."
             : "Case changed or action unavailable. Refresh before retrying.",
         );
-      state = await res.json();
+      const nextState = await res.json();
+      if (state && state.source !== nextState.source) {
+        resetFilters();
+        currency = null;
+        id = null;
+      }
+      state = nextState;
       if (data) edits.delete(data.id);
       render();
     }
@@ -928,12 +1203,13 @@
       if (
         running ||
         document.hidden ||
+        $("dialog").open ||
         document.activeElement?.matches("input,textarea,select")
       )
         return;
       const before = state;
       try {
-        const next = await (await fetch("/cases")).json();
+        const next = await (await fetch(endpoint())).json();
         if (
           running ||
           before !== state ||

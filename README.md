@@ -4,7 +4,7 @@
 
 An accounts receivable assistant for small teams using Odoo. It checks overdue balances, reads customer replies with a local language model and pauses reminders when a payment or dispute needs investigation.
 
-![FinanceFlow dashboard with fictional accounts and a disputed invoice](docs/dashboard.png)
+![FinanceFlow dashboard with fictional accounts and a matched payment and execution timeline](docs/dashboard.png)
 
 ## Run the five-invoice demo
 
@@ -30,6 +30,13 @@ Open [the dashboard](http://127.0.0.1:8765) and choose **Analyze pending**. Only
 | Cedar Labs | Returned goods and incorrect total | Route to billing for review |
 | Summit Supply | Promise to pay | Select a check date and let the scheduler revisit the balance |
 | Lumen Design | Receipt reference TX800 | Compare the matched invoice, amount and currency against the demo ledger |
+
+## Navigate the dashboard
+
+- Click **Demo workspace** or **Odoo workspace** in the header to inspect connection details and switch this tab. Reloading returns to the server default. Each activated workspace continues scheduled checks while the server runs.
+- **Sync now** refreshes the current balances and due checks. Odoo mode requires the local Compose setup below. **Open in Odoo** targets the selected invoice on port 8069 and may require login.
+- **Agent timeline** shows the route, rules or model, evidence checks, result and total execution time for each new analysis. Earlier records retain untimed activity.
+- **Inbox** lists imported invoice replies and case alerts. In Odoo mode, **Import Gmail replies** checks matching mail after confirmation. A new reply replaces the local decision, including any unsent approval. No message is sent. The count covers distinct active cases with mail or alerts, not unread Gmail messages.
 
 ## Review an account
 
@@ -63,7 +70,7 @@ The graph routes each case to a constrained action. The model cannot issue SQL, 
 
 ## Optional integrations
 
-**Odoo 20 development environment.** Use a local Docker Compose project with services named db and odoo, PostgreSQL user odoo and database odoo_dev. Place this folder under the Compose project or set COMPOSE_FILE to its absolute path. Start the db service, stop the demo and run:
+**Odoo 20 development environment.** Use a local Docker Compose project with services named db and odoo, PostgreSQL user odoo and database odoo_dev. Place this folder under the Compose project or set COMPOSE_FILE to its absolute path. Start the db and odoo services. Switch from the workspace menu or start with Odoo as the default using:
 
 ```sh
 python app.py --odoo
@@ -79,7 +86,7 @@ python manage.py sync
 python manage.py send odoo123
 ```
 
-Connect verifies access without importing message content or sending mail. The first Gmail command opens consent on first use and requests Gmail read and send access. It searches the inbox by sender and invoice subject and imports one matching message per case from up to five results. Run sync again to fetch new replies. Attachments are handled separately through dashboard upload. Sending requires a local approval and typed confirmation. The command checks the Odoo snapshot and mailbox again. If interrupted during delivery, verify the Gmail Sent folder before resolving a Sending state manually. Sender matching is a routing hint, never proof of payment.
+Connect verifies access without importing message content or sending mail. The first Gmail command opens consent on first use and requests Gmail read and send access. It searches the inbox by sender and invoice subject and imports one matching message per case from up to five results. Run sync again or import from Inbox to fetch new replies. Attachments are handled separately through dashboard upload. Sending requires a local approval and typed confirmation. The command checks the Odoo snapshot and mailbox again. If interrupted during delivery, verify the Gmail Sent folder before resolving a Sending state manually. Sender matching is a routing hint, never proof of payment.
 
 **Reconciliation.** The app proposes exact posted payment or bank statement credits for the same receivable account, partner, company and company currency. Multiple matches require review. Verify the payer, record IDs, invoice and transaction reference in Odoo. The command below can change real records in the configured development database after typed confirmation.
 
@@ -105,7 +112,7 @@ This is a single-user development application bound to loopback. SQLite and OAut
 
 ### Browser regression check
 
-With Chrome installed, run `python -m pip install playwright` and `python validate_ui.py`. The check uses a temporary SQLite database and a separate loopback port. It covers switching cases, editing, local approval, recall, CSV filtering, stale edits and viewport overflow.
+With Chrome installed, run `python -m pip install playwright` and `python validate_ui.py`. The check uses a temporary SQLite database and a separate loopback port. It covers switching cases, editing, local approval, recall, CSV filtering, stale edits, workspace switching, simulated mail import, invoice links and viewport overflow.
 
 ### Disposable Odoo 20 integration test
 

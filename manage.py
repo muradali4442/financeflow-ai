@@ -4,23 +4,9 @@ import argparse
 import sqlite3
 from datetime import date, timedelta
 
-from app import DB, investigate, read, save
+from app import DB, read, save, sync_mail
 from integrations import gmail, latest, send
 from odoo import reconcile, snapshot
-
-
-def sync(db, api):
-    for k, r in read(db).items():
-        if r["status"] in ("Closed", "Sending"):
-            continue
-        incoming = latest(api, r)
-        if not incoming or incoming[0] == r.get("message"):
-            continue
-        r["message"], r["reply"] = incoming
-        r.pop("followup", None)
-        r["status"], r["note"], events = investigate(r)
-        r["trace"] += events
-        save(db, k, r, "Gmail reply imported")
 
 
 def deliver(db, api, key):
@@ -76,6 +62,6 @@ if __name__ == "__main__":
         ) as db:
             db.execute("begin immediate")
             if args.command == "sync":
-                sync(db, api)
+                sync_mail(db, api)
             else:
                 deliver(db, api, args.case)

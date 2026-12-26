@@ -4,6 +4,7 @@ import sqlite3
 import tempfile
 import threading
 from pathlib import Path
+from unittest.mock import patch
 
 from playwright.sync_api import sync_playwright
 
@@ -49,7 +50,7 @@ def validate(tmp):
             page.locator("#note").fill("Second edit")
             with sqlite3.connect(app.DB) as db:
                 app.action(db, dict(id="demo101", action="approve", version=3))
-            page.get_by_label("Refresh", exact=True).click()
+            page.get_by_label("Sync now", exact=True).click()
             page.get_by_text("Case changed.", exact=False).wait_for()
             assert not page.locator("#note").count()
             page.locator("#discard").click()
@@ -58,6 +59,53 @@ def validate(tmp):
                 assert page.evaluate("document.documentElement.scrollWidth") <= width, (
                     width
                 )
+            assert "Prepare reminder" in page.locator(".runs").inner_text()
+            fixture = dict(
+                key="17",
+                ref="INV-017",
+                client="Test customer",
+                email="demo@example.org",
+                amount=124,
+                currency="USD",
+                due="2025-01-01",
+                credits=[],
+                reply="",
+            )
+            (Path(tmp) / "token.json").touch()
+            with (
+                patch.object(app, "snapshot", return_value=[fixture]),
+                patch.object(app, "gmail", return_value=object()),
+                patch.object(app, "latest", return_value=("m1", "Payment sent")),
+                patch.object(
+                    app,
+                    "investigate",
+                    side_effect=lambda r: app.graph.invoke(
+                        {"row": r},
+                        config={
+                            "configurable": {"chooser": lambda _: "lookup_payment"}
+                        },
+                    )["result"],
+                ),
+            ):
+                page.locator("#source").click()
+                page.locator("dialog .entry").filter(has_text="Odoo workspace").click()
+                page.locator("[data-key=odoo17]").wait_for()
+                assert (
+                    page.get_by_text("Open in Odoo").get_attribute("href")
+                    == "http://127.0.0.1:8069/odoo/invoicing/17"
+                )
+                page.locator("#inbox").click()
+                page.once("dialog", lambda d: d.accept())
+                page.get_by_text("Import Gmail replies", exact=True).click()
+                page.locator("#notice").filter(has_text="Imported 1").wait_for()
+                page.locator("#inbox").click()
+                page.locator("dialog .entry").filter(has_text="Payment sent").click()
+                assert page.locator("#reply").input_value() == "Payment sent"
+                page.locator("#source").click()
+                page.locator("dialog .entry").filter(has_text="Demo workspace").click()
+                page.locator("[data-key=demo101]").wait_for()
+                assert page.locator("#list button").count() == 5
+                assert not page.get_by_text("Open in Odoo").count()
             assert not errors, errors
             browser.close()
     finally:
