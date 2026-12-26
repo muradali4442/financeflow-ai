@@ -115,6 +115,7 @@ def perform(source, job):
     _, _, kind, actor, plan, _ = job
     if kind == "refresh":
         app.refresh_workspace(source)
+        app.morning(source)
     elif kind == "investigation":
         with storage.pg(DIRECTORY, source) as conn:
             db = storage.Postgres(conn)

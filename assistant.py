@@ -223,6 +223,8 @@ def inspect_case(r, investigate, task):
     status = r["status"]
     if task == "summary":
         return status, "Recorded balance", None, ["Read balance"]
+    if r.get("bank_hold"):
+        return "Review", "Verify statement evidence first.", None, ["Bank hold"]
     if r.get("document"):
         return (
             "Review",

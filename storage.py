@@ -13,6 +13,7 @@ from psycopg import sql
 from access import COMPANY, DIRECTORY
 
 TABLES = {
+    "operations": "id text primary key, body text not null",
     "cases": "id text primary key, body text not null",
     "investigations": "id text primary key, actor text not null, body text not null",
     "audit": "at text, actor text, action text, case_id text, version integer",
@@ -122,7 +123,11 @@ def create_tables(conn, source):
         sql.SQL("SET LOCAL search_path TO {}").format(sql.Identifier(schema(source)))
     )
     for name, definition in TABLES.items():
-        extra = ", rowid bigint GENERATED ALWAYS AS IDENTITY" if name != "cases" else ""
+        extra = (
+            ", rowid bigint GENERATED ALWAYS AS IDENTITY"
+            if name not in ("cases", "operations")
+            else ""
+        )
         conn.execute(f"CREATE TABLE {name} ({definition}{extra})")
     conn.execute("""CREATE TABLE runtime(
         id int PRIMARY KEY CHECK(id=1), active boolean NOT NULL DEFAULT false,
@@ -147,7 +152,7 @@ def create_tables(conn, source):
 
 def records(db, table):
     fields = ",".join(col.split()[0] for col in TABLES[table].split(","))
-    order = "id" if table == "cases" else "rowid"
+    order = "id" if table in ("cases", "operations") else "rowid"
     return db.execute(f"SELECT {fields} FROM {table} ORDER BY {order}").fetchall()
 
 

@@ -41,7 +41,7 @@ class StorageTests(unittest.TestCase):
 
     def setUp(self):
         with storage.pg(self.root, "demo") as conn:
-            conn.execute("TRUNCATE jobs,investigations,audit,cases")
+            conn.execute("TRUNCATE jobs,investigations,audit,cases,operations")
         app.refresh_workspace("demo")
 
     def test_roundtrip(self):
@@ -123,6 +123,32 @@ class StorageTests(unittest.TestCase):
         with storage.pg(self.root, "demo") as conn:
             self.assertEqual(jobs.status(conn, "analyst", key)["state"], "failed")
 
+    def test_policy_rank(self):
+        import knowledge
+
+        with (
+            storage.pg(self.root, "demo") as conn,
+            patch("knowledge.embed", side_effect=[[1, 0], [0, 1], [1, 0]]),
+        ):
+            result, engine = knowledge.rank(
+                "test", knowledge.DEFAULTS[:2], storage.Postgres(conn)
+            )
+            self.assertEqual(result[0], 1)
+            if os.getenv("FLOW_EXPECT_VECTOR"):
+                self.assertEqual(engine, "pgvector")
+
+    def test_memory_export(self):
+        state = app.payload(
+            "demo",
+            dict(action="memory", id="demo101", revision=0, text="German preferred"),
+        )
+        self.assertEqual(state["desk"]["version"], 1)
+        storage.export(self.root, self.root / "ops-backup")
+        with sqlite3.connect(self.root / "ops-backup/cases.db") as db:
+            import operations
+
+            self.assertEqual(operations.load(db)["version"], 1)
+
     def test_refresh(self):
         with storage.pg(self.root, "demo") as conn:
             conn.execute("update runtime set next_check=now()")
@@ -130,7 +156,8 @@ class StorageTests(unittest.TestCase):
             conn.execute("update runtime set next_check=now()")
             jobs.schedule(conn)
             self.assertEqual(jobs.metrics(conn)["pending"], 1)
-        jobs.once("demo")
+        with patch("app.investigate", return_value=("Review", "Verify", ["Checked"])):
+            jobs.once("demo")
         self.assertEqual(app.payload("demo", {})["health"]["pending"], 0)
 
 

@@ -2,6 +2,7 @@ import base64
 import json
 import logging
 import os
+import re
 import threading
 import time
 import urllib.request
@@ -12,6 +13,8 @@ from typing import TypedDict
 
 from langgraph.graph import END, START, StateGraph
 
+import operations
+import knowledge
 import assistant
 import jobs
 import storage
@@ -71,14 +74,27 @@ class State(TypedDict, total=False):
     row: dict
     tool: str
     result: tuple
+    rule: bool
 
 
 def plan(state, config):
     r = state["row"]
+    if r.get("bank_hold") or r.get("document"):
+        return {"tool": "human_review"}
     if r.get("credits"):
         return {"tool": "ledger"}
     if not r["reply"].strip():
         return {"tool": "draft"}
+    for pattern, route in [
+        (r"falsch|reklamation|zurückgeschickt|doppelt berechnet", "review_dispute"),
+        (r"bereits (bezahlt|überwiesen)|zahlung erfolgt", "lookup_payment"),
+        (
+            r"wir (werden|zahlen).*?(zahlen|überweisen|freitag|morgen|woche)",
+            "track_promise",
+        ),
+    ]:
+        if re.search(pattern, r["reply"], re.I):
+            return {"tool": route, "rule": True}
     try:
         tool = config["configurable"]["chooser"](r["reply"])
         if tool not in ("lookup_payment", "review_dispute", "track_promise"):
@@ -91,6 +107,12 @@ def plan(state, config):
 def execute(r, tool):
     trace = ["Checked overdue balance on " + r["ref"]]
     reply = r["reply"].strip()
+    if r.get("bank_hold") or r.get("document"):
+        return (
+            "Review",
+            "Hold reminders until accounting verifies the evidence.",
+            trace + ["Evidence hold"],
+        )
     if tool == "ledger":
         trace.append("Odoo posted credits: " + str(r["credits"]))
         return (
@@ -170,7 +192,16 @@ def investigate(r, chooser=choose):
     status, note, trace = result["result"]
     duration = round((time.perf_counter() - start) * 1000, 1)
     tool = result["tool"]
-    engine = "Rules" if tool in ("ledger", "draft") else MODEL
+    engine = (
+        "Rules"
+        if tool in ("ledger", "draft")
+        or result.get("rule")
+        or r.get("bank_hold")
+        or r.get("document")
+        else MODEL
+    )
+    if engine == "Rules":
+        trace = [line.replace(MODEL + " →", "Rules →") for line in trace]
     r.setdefault("runs", []).append(
         dict(
             at=stamp(),
@@ -251,6 +282,8 @@ def action(db, data, actor="local"):
     ):
         raise ValueError("Case changed. Refresh first.")
     r.pop("followup", None)
+    if r.get("bank_hold") and data["action"] in ("submit", "approve", "translate"):
+        raise ValueError("Bank evidence hold")
     if COMPANY:
         if data["action"] in ("submit", "approve", "return") and r["status"] != "Draft":
             raise ValueError("Expected a draft")
@@ -264,7 +297,15 @@ def action(db, data, actor="local"):
         elif data["action"] == "run":
             r.pop("submitted", None)
             r.pop("feedback", None)
-    if COMPANY and data["action"] == "submit":
+    if (
+        data["action"] == "translate"
+        and r["status"] == "Draft"
+        and not r.get("submitted")
+        and data.get("language") in ("DE", "EN")
+    ):
+        r["note"] = operations.reminder(r, data["language"])
+        r["trace"].append("Reminder regenerated · " + data["language"])
+    elif COMPANY and data["action"] == "submit":
         note = data["note"].strip()
         if (
             not note
@@ -283,6 +324,7 @@ def action(db, data, actor="local"):
             raise ValueError("Provide a reason")
         r.pop("submitted")
         r["feedback"] = reason
+        operations.feedback(db, r, reason)
         r["trace"].append(f"{actor} returned draft: {reason}")
     elif recalling:
         r.pop("submitted", None)
@@ -290,6 +332,13 @@ def action(db, data, actor="local"):
         r["trace"].append("Approval withdrawn • returned to drafts")
     elif data["action"] == "pdf":
         evidence = extract(base64.b64decode(data["file"], validate=True))
+        evidence["reference_check"] = (
+            "Missing"
+            if not evidence["invoice"]
+            else "Matches"
+            if evidence["invoice"] == r["ref"]
+            else "Mismatch"
+        )
         r["document"] = evidence
         r.update(
             status="Review",
@@ -314,10 +363,13 @@ def action(db, data, actor="local"):
             raise ValueError("Review evidence first")
         r["status"], r["note"], events = investigate(r)
         r["trace"].extend(events)
+        operations.setup(db)
+        operations.learned(r, operations.load(db))
     elif data["action"] == "schedule" and r["status"] == "Promise":
         when = date.fromisoformat(data["when"])
         if when < TODAY():
             raise ValueError("Choose today or later.")
+        r.pop("missed", None)
         r.update(
             status="Scheduled", note="Check balance on " + str(when), followup=str(when)
         )
@@ -376,17 +428,39 @@ def payload(source, data, actor="local", role="owner"):
     if source not in ("demo", "odoo"):
         raise ValueError()
     command = data.get("action")
-    if command == "sync":
+    if command == "sync" or (
+        source == "odoo" and command in ("statement", "decision", "brief", "gmail")
+    ):
         refresh_workspace(source)
     if source not in health:
         raise ValueError()
     count = None
     configured = (DB.parent / "token.json").is_file()
     with storage.connect(workspace(source)) as db:
-        if command == "gmail":
+        if command == "lookup":
+            desk = operations.load(db)
+            if data.get("id"):
+                row = read(db)[data["id"]]
+                memory = desk["memory"].get(operations.customer(row), {})
+                desk["policies"] = [
+                    dict(title="Account note · " + n["day"], text=n["text"])
+                    for n in memory.get("notes", [])[-20:]
+                ] + desk["policies"]
+            return knowledge.answer(
+                desk,
+                data["question"],
+                MODEL,
+                db if isinstance(db, storage.Postgres) else None,
+            )
+        operations.setup(db)
+        if command in operations.COMMANDS:
+            storage.write_lock(db)
+            if COMPANY and command == "automation":
+                raise ValueError("Unavailable")
+            operations.mutate(db, read(db), data, actor, TODAY(), source, save)
+        elif command == "gmail":
             if source != "odoo" or not configured:
                 raise ValueError()
-            refresh_workspace(source)
             storage.write_lock(db)
             count = sync_mail(db, gmail())
         elif data and command != "sync":
@@ -399,6 +473,7 @@ def payload(source, data, actor="local", role="owner"):
                 (stamp(), actor, command, data["id"], data["version"]),
             )
         rows = read(db)
+        desk = operations.report(rows, operations.load(db), TODAY())
         info = (
             jobs.metrics(db.conn)
             if isinstance(db, storage.Postgres)
@@ -406,6 +481,7 @@ def payload(source, data, actor="local", role="owner"):
         )
     return dict(
         rows=rows,
+        desk=desk,
         model=MODEL,
         health=info,
         source=source,
@@ -605,6 +681,8 @@ def save(db, key, r, event):
 
 def tick(db, live=False):
     storage.write_lock(db)
+    operations.setup(db)
+    desk = operations.load(db)
     rows = read(db)
     if live:
         fresh = {"odoo" + x["key"]: x for x in snapshot()}
@@ -618,10 +696,14 @@ def tick(db, live=False):
                 save(db, k, r, "Removed from overdue list")
         for k, x in fresh.items():
             r = rows.get(k)
+            if r and "partner" in x and "partner" not in r:
+                r["partner"] = x["partner"]
+                db.execute("UPDATE cases SET body=? WHERE id=?", (json.dumps(r), k))
             if not r:
                 r = dict(x, source="odoo", version=0, trace=[], status="Pending")
                 r["status"], r["note"], events = investigate(r)
                 r["trace"] += events
+                operations.learned(r, desk)
                 save(db, k, r, "Imported")
             elif (
                 "company" not in r
@@ -647,12 +729,65 @@ def tick(db, live=False):
         if r["status"] in ("Scheduled", "Sent") and r.get("followup", "9999") <= str(
             TODAY()
         ):
+            if r["status"] == "Scheduled":
+                r["missed"] = r["followup"]
             r.pop("followup", None)
             r["status"], r["note"], events = investigate(
                 dict(r, reply="", runs=r.setdefault("runs", []))
             )
             r["trace"] += events
+            operations.learned(r, desk)
             save(db, k, r, "Follow-up due • balance still overdue")
+    rows = read(db)
+    operations.apply_holds(rows, desk, db, save)
+    operations.capture(db, rows, TODAY(), desk)
+
+
+def morning(source):
+    """Run after a successful refresh. Version checks protect concurrent edits."""
+    with storage.connect(workspace(source)) as db:
+        desk = operations.load(db)
+        if desk.get("ran") == str(TODAY()):
+            return
+        pending = [(k, r) for k, r in read(db).items() if r["status"] == "Pending"]
+    for k, r in pending:
+        status, note, events = investigate(r)
+        with storage.connect(workspace(source)) as db:
+            storage.write_lock(db)
+            current = read(db).get(k)
+            if (
+                current
+                and current["version"] == r["version"]
+                and current["status"] == "Pending"
+            ):
+                r.update(status=status, note=note)
+                r["trace"] += events
+                operations.learned(r, operations.load(db))
+                save(db, k, r, "Daily investigation")
+    with storage.connect(workspace(source)) as db:
+        storage.write_lock(db)
+        desk = operations.load(db)
+        if desk.get("ran") == str(TODAY()):
+            return
+        if not COMPANY and source == "odoo" and desk["mail"]:
+            try:
+                count = sync_mail(db, gmail(interactive=False))
+                detail = f"{count} matched replies"
+            except Exception:
+                detail = "Import incomplete. Verify Gmail manually."
+            desk["events"].append(
+                dict(at=stamp(), actor="scheduler", action="Gmail", detail=detail)
+            )
+        desk["ran"] = str(TODAY())
+        desk["events"].append(
+            dict(
+                at=stamp(),
+                actor="scheduler",
+                action="Daily review",
+                detail=f"{len(pending)} pending invoices found",
+            )
+        )
+        operations.capture(db, read(db), TODAY(), desk, True)
 
 
 def scheduler():
@@ -662,6 +797,7 @@ def scheduler():
             for source in list(health):
                 try:
                     refresh_workspace(source)
+                    morning(source)
                 except Exception:
                     logging.warning("%s balance refresh failed", source)
 

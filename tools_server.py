@@ -5,6 +5,8 @@ import os
 from mcp.server.fastmcp import FastMCP
 
 import storage
+import operations
+from datetime import date
 from access import COMPANY
 from app import DB, analytics, read
 
@@ -15,6 +17,15 @@ def rows():
     path = DB.with_name("odoo.db") if os.getenv("FLOW_ODOO") == "1" else DB
     with storage.connect(path, readonly=True) as db:
         return read(db)
+
+
+@server.tool()
+def daily_briefing() -> dict:
+    """Return prioritised actions and cash scenarios without messages or notes."""
+    path = DB.with_name("odoo.db") if os.getenv("FLOW_ODOO") == "1" else DB
+    with storage.connect(path, readonly=True) as db:
+        result = operations.report(read(db), operations.load(db), date.today())
+        return {"forecast": result["forecast"], "queue": result["queue"]}
 
 
 @server.tool()

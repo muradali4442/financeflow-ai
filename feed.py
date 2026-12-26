@@ -31,7 +31,7 @@ def validate(data, company):
     if (
         not isinstance(rows, list)
         or any(
-            set(row) != FIELDS
+            set(row) - {"partner"} != FIELDS
             or row["company"] != company
             or not row["key"].isdigit()
             or row["reply"] != ""
@@ -52,7 +52,7 @@ def publish():
 
     if not COMPANY or os.getenv("FLOW_FEED"):
         raise ValueError("Set only FLOW_COMPANY_ID for the publisher")
-    rows = [{k: r[k] for k in FIELDS} for r in development_snapshot()]
+    rows = [{k: r[k] for k in FIELDS | {"partner"}} for r in development_snapshot()]
     data = dict(company=COMPANY, created=time.time(), rows=rows)
     validate(data, COMPANY)
     with tempfile.NamedTemporaryFile(mode="w", dir=DIRECTORY, delete=False) as f:

@@ -23,7 +23,7 @@ def development_snapshot():
     scope = f"AND m.company_id={int(COMPANY)}" if COMPANY else ""
     query = f"""BEGIN READ ONLY;
     SELECT coalesce(json_agg(r),'[]') FROM (
-    SELECT m.id::text AS key,m.company_id::text AS company,m.name AS ref,p.name AS client,p.email,
+    SELECT m.id::text AS key,m.company_id::text AS company,m.name AS ref,p.name AS client,p.id::text AS partner,p.email,
     m.amount_residual AS amount,c.name AS currency,m.invoice_date_due AS due,
     '' AS reply,ARRAY(
     SELECT l.id FROM account_move_line l JOIN account_move b ON b.id=l.move_id

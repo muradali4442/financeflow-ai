@@ -18,7 +18,7 @@ python app.py
 
 Use `python app.py --odoo` for the configured Odoo workspace. The dedicated container listens on loopback port 55438. Keep its named volume and protect local/storage.env and local/postgres.json. Removing volumes with `down -v` destroys the database.
 
-Initialization creates a non-superuser login. Migration copies cases, investigations and audit records from existing SQLite files into separate workspace schemas. Activation checks the records again before writing local/postgres.active. Keep the originals for recovery. The dashboard, CLI and tool server use the marker and surface connection failures instead of switching back to stale files.
+Initialization creates a non-superuser login. Migration copies cases, investigations, daily operations and audit records from existing SQLite files into separate workspace schemas. Activation checks the records again before writing local/postgres.active. Keep the originals for recovery. The dashboard, CLI and tool server use the marker and surface connection failures instead of switching back to stale files.
 
 For a [company pilot](pilot.md), export FLOW_COMPANY_ID before running any Python commands. Substitute local/company-N for local throughout, replacing N with the company ID. Use a separate Compose project with `-p flow-pilot-N` on every Compose command and add an unused FLOW_PG_PORT to that profile's storage.env before setup. Keep development credentials separate. Company profiles use only the Odoo workspace.
 

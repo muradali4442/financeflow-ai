@@ -43,7 +43,7 @@ def validate(tmp):
             page.locator("[data-key=demo101]").click()
             assert page.locator("#reply").input_value() == "Unsent reply"
             page.locator("#discard").click()
-            page.get_by_text("Analyze invoice", exact=True).click()
+            page.get_by_role("button", name="Analyze invoice", exact=True).click()
             page.locator("#note").fill("Edited reminder")
             page.get_by_text("Approve for local outbox").click()
             page.get_by_text("Return to drafts").click()

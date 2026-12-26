@@ -10,6 +10,10 @@ An accounts receivable assistant for small teams using Odoo. It checks overdue b
 
 In the [company pilot](docs/pilot.md), analysts submit reminder drafts for independent review. Reviewers can return them with feedback or approve the exact wording for a local outbox. The workspace menu shows worker performance. Run `python evaluate_agent.py` to check the local model on synthetic invoices.
 
+[Daily operations walkthrough](docs/operations.md) · Prioritize overdue accounts, compare bank CSVs, review payment evidence and inspect 30-, 60- and 90-day scenarios. The local worker prepares a daily briefing and retains customer notes, language preferences and reviewer guidance.
+
+![Demo daily briefing with ranked invoices and next steps](docs/briefing.png)
+
 ![FinanceFlow dashboard with fictional accounts and a matched payment and execution timeline](docs/dashboard.png)
 
 ## Ask FinanceFlow
@@ -34,10 +38,11 @@ source .venv/bin/activate
 python -m pip install -U pip
 python -m pip install -r requirements.txt
 ollama pull qwen2.5:1.5b
+ollama pull all-minilm  # Optional for policy and account search
 python app.py
 ```
 
-Open [the dashboard](http://127.0.0.1:8765) and choose **Analyze pending**. Only the demo ledger is used. Change a reply and click **Analyze invoice** to rerun a case. Switching cases keeps unsaved edits in this tab until reload. Set FLOW_MODEL to try another Ollama model with structured output support.
+Open [the dashboard](http://127.0.0.1:8765) and choose **Analyze pending** if available. The first scheduled review of the day also analyzes pending cases. Only the demo ledger is used. Change a reply and click **Analyze invoice** to rerun a case. Switching cases keeps unsaved edits in this tab until reload. Set FLOW_MODEL to try another Ollama model with structured output support.
 
 | Customer | What to try | Expected outcome |
 |---|---|---|

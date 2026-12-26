@@ -12,7 +12,12 @@ from odoo import reconcile, snapshot
 
 def deliver(db, api, key):
     r = read(db)[key]
-    if r["status"] != "Outbox" or not r.get("email") or r.get("document"):
+    if (
+        r["status"] != "Outbox"
+        or not r.get("email")
+        or r.get("document")
+        or r.get("bank_hold")
+    ):
         raise ValueError(
             "Requires approved outbox item, recipient and no unresolved PDF"
         )

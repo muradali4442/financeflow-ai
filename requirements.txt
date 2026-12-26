@@ -241,3 +241,6 @@ xxhash==4.1.0
     #   langsmith
 zstandard==0.25.0
     # via langsmith
+
+opentelemetry-sdk==1.46.2
+opentelemetry-semantic-conventions==0.67b2

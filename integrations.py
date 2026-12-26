@@ -21,9 +21,11 @@ def extract(data):
     if len(pdf.pages) > 5:
         raise ValueError("Maximum five pages")
     text = []
+    scanned = []
     for n, page in enumerate(pdf.pages, 1):
         content = page.extract_text()
         if not content.strip():
+            scanned.append(n)
             with tempfile.TemporaryDirectory() as tmp:
                 prefix = tmp + "/page"
                 subprocess.run(
@@ -43,7 +45,9 @@ def extract(data):
                     timeout=20,
                 )
                 content = subprocess.check_output(
-                    ["tesseract", prefix + ".png", "stdout"], text=True, timeout=30
+                    ["tesseract", prefix + ".png", "stdout", "-l", "eng+deu"],
+                    text=True,
+                    timeout=30,
                 )
         text.append(content)
     body = " ".join(" ".join(text).split())
@@ -52,17 +56,39 @@ def extract(data):
         m = re.search(pattern, body, re.I)
         return m.group(1) if m else None
 
-    return dict(
-        invoice=find(r"\b(INV[-/][A-Z0-9/-]+)"),
-        transaction=find(
-            r"(?:transaction|transfer|reference|ref)\s*(?:id)?[: #]+([A-Z0-9/-]+)"
+    kind = next(
+        (
+            label
+            for label, pat in [
+                ("Credit note", r"credit note|gutschrift"),
+                ("Receipt", r"receipt|quittung|zahlungsbeleg"),
+                ("Invoice", r"invoice|rechnung"),
+            ]
+            if re.search(pat, body, re.I)
         ),
-        amount=find(r"((?:USD|EUR|GBP|AED|PKR)\s*[\d,.]+)"),
+        "Unknown",
+    )
+    # Keep line boundaries so transaction IDs cannot consume a currency from the next line.
+    number = r"\d+(?:[.,]\d+)*"
+    unit = r"(?:USD|EUR|GBP|AED|PKR|€)"
+    pattern = rf"(?<![\w.,/-])(?:{unit}[ \t]*{number}|{number}[ \t]*{unit})(?!\w)"
+    amounts = list(dict.fromkeys(re.findall(pattern, "\n".join(text), re.I)))
+    return dict(
+        kind=kind,
+        ocr_pages=scanned,
+        pages=len(text),
+        date=find(r"\b(\d{4}-\d{2}-\d{2}|\d{2}\.\d{2}\.\d{4})\b"),
+        invoice=find(r"\b((?:INV|RE|GUT)[-/][A-Z0-9/-]+)"),
+        transaction=find(
+            r"(?:transaction|transfer|reference|referenz|transaktion|ref)\s*(?:id)?[: #]+([A-Z0-9/-]+)"
+        ),
+        amount=amounts[0] if len(amounts) == 1 else None,
+        amount_candidates=amounts[:8],
         excerpt=body[:750],
     )
 
 
-def gmail():
+def gmail(interactive=True):
     from google.auth.transport.requests import Request
     from google.oauth2.credentials import Credentials
     from google_auth_oauthlib.flow import InstalledAppFlow
@@ -81,6 +107,8 @@ def gmail():
     if creds and creds.expired and creds.refresh_token:
         creds.refresh(Request())
     if not creds or not creds.valid:
+        if not interactive:
+            raise ValueError("Reconnect Gmail manually")
         if not (LOCAL / "credentials.json").is_file():
             raise SystemExit(
                 f"Save a Google Desktop OAuth client JSON to {LOCAL / 'credentials.json'} and retry."

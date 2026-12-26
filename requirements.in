@@ -4,3 +4,4 @@ pypdf>=6
 google-api-python-client>=2
 google-auth-oauthlib>=1
 psycopg[binary]==3.3.11
+opentelemetry-sdk==1.46.2
