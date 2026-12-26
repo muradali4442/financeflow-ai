@@ -13,6 +13,8 @@ from typing import TypedDict
 
 from langgraph.graph import END, START, StateGraph
 
+import assistant
+from access import COMPANY, DIRECTORY, ROLES, authenticate
 from integrations import extract, gmail, latest
 from odoo import snapshot
 
@@ -270,6 +272,8 @@ def action(db, data):
         r.update(status="Outbox", note=note)
         r["trace"].append("Approved locally • no email sent")
     elif data["action"] == "run":
+        if COMPANY and r["reply"].strip() and not data["reply"].strip():
+            raise ValueError("Cannot clear evidence in pilot mode")
         r["reply"] = data["reply"][:3000]
         if (r.get("message") or r.get("document")) and not r["reply"].strip():
             raise ValueError("Review evidence first")
@@ -289,7 +293,7 @@ def action(db, data):
     db.execute("update cases set body=? where id=?", (json.dumps(r), key))
 
 
-DB = ROOT / "local/cases.db"
+DB = DIRECTORY / "cases.db"
 
 
 health = {}
@@ -325,7 +329,7 @@ def refresh_workspace(source):
         raise
 
 
-def payload(source, data):
+def payload(source, data, actor="local", role="owner"):
     if source not in ("demo", "odoo"):
         raise ValueError()
     command = data.get("action")
@@ -344,6 +348,13 @@ def payload(source, data):
             count = sync_mail(db, gmail())
         elif data and command != "sync":
             action(db, data)
+            db.execute(
+                "CREATE TABLE IF NOT EXISTS audit(at TEXT,actor TEXT,action TEXT,case_id TEXT,version INTEGER)"
+            )
+            db.execute(
+                "INSERT INTO audit VALUES(?,?,?,?,?)",
+                (stamp(), actor, command, data["id"], data["version"]),
+            )
         rows = read(db)
     return dict(
         rows=rows,
@@ -352,19 +363,86 @@ def payload(source, data):
         source=source,
         today=str(TODAY()),
         analytics=analytics(rows),
-        mailConfigured=configured and source == "odoo",
+        role=role,
+        actor=actor,
+        company=COMPANY,
+        mailConfigured=configured and source == "odoo" and not COMPANY,
         imported=count,
     )
 
 
+def agent_request(source, data, actor):
+    if source not in health:
+        raise assistant.PlanError("Refresh this workspace first.")
+    with sqlite3.connect(workspace(source)) as db:
+        assistant.setup(db)
+        cmd = data["action"]
+        if cmd == "history":
+            return [
+                dict(
+                    id=k,
+                    **{f: p[f] for f in ("title", "company", "created")},
+                    done="results" in p,
+                )
+                for k, raw in db.execute(
+                    "SELECT id,body FROM investigations WHERE actor=? ORDER BY rowid DESC LIMIT 10",
+                    (actor,),
+                )
+                for p in [json.loads(raw)]
+            ]
+        if cmd == "report":
+            return assistant.get(db, data["id"], actor)
+        if health[source]["failed"]:
+            raise assistant.PlanError("Balance check failed. Sync before analysis.")
+        if cmd == "propose":
+            return assistant.propose(db, data, actor, read(db), MODEL)
+        if cmd == "execute":
+            if source == "odoo":
+                with lock:
+                    refresh_workspace(source)
+            return assistant.execute(db, data["id"], actor, read, investigate)
+        raise assistant.PlanError("Unsupported action.")
+
+
+slots = threading.BoundedSemaphore(2)
+
+
 class Handler(BaseHTTPRequestHandler):
+    def json_response(self, code, content):
+        body = json.dumps(content).encode()
+        self.send_response(code)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
     def respond(self, post=False):
         if self.headers.get("Host") != f"127.0.0.1:{self.server.server_port}":
             return self.send_error(403)
+        if (
+            self.headers.get("Origin") not in (None, "http://" + self.headers["Host"])
+            or self.headers.get("Sec-Fetch-Site") == "cross-site"
+            and post
+        ):
+            return self.send_error(403)
+        identity = authenticate(self.headers.get("Authorization", ""))
+        if not identity:
+            self.send_response(401)
+            self.send_header("WWW-Authenticate", 'Basic realm="FinanceFlow"')
+            self.end_headers()
+            return
+        actor, role = identity
         if self.path == "/" and not post:
             body = (ROOT / "index.html").read_bytes()
             mime = "text/html; charset=utf-8"
-        elif self.path in ("/cases", "/cases/demo", "/cases/odoo"):
+        elif self.path in (
+            "/cases",
+            "/cases/demo",
+            "/cases/odoo",
+            "/agent/demo",
+            "/agent/odoo",
+        ):
             if post and self.headers.get("Content-Type") != "application/json":
                 return self.send_error(403)
             try:
@@ -373,6 +451,10 @@ class Handler(BaseHTTPRequestHandler):
                     if self.path == "/cases"
                     else self.path.split("/")[-1]
                 )
+                if post and not 0 < int(self.headers["Content-Length"]) <= (
+                    8200000 if not COMPANY else 65536
+                ):
+                    return self.send_error(413)
                 data = (
                     json.loads(
                         self.rfile.read(
@@ -382,14 +464,37 @@ class Handler(BaseHTTPRequestHandler):
                     if post
                     else {}
                 )
+                if not isinstance(data, dict) or (
+                    post and not isinstance(data.get("action"), str)
+                ):
+                    return self.send_error(400)
+                if COMPANY and (
+                    source != "odoo" or post and data.get("action") not in ROLES[role]
+                ):
+                    return self.send_error(403)
+                if self.path.startswith("/agent/"):
+                    if not post:
+                        return self.send_error(405)
+                    if not slots.acquire(False):
+                        return self.send_error(429)
+                    try:
+                        return self.json_response(
+                            200, agent_request(source, data, actor)
+                        )
+                    except assistant.PlanError as exc:
+                        return self.json_response(409, {"error": str(exc)})
+                    finally:
+                        slots.release()
                 with lock:
-                    body = json.dumps(payload(source, data)).encode()
+                    body = json.dumps(payload(source, data, actor, role)).encode()
                 mime = "application/json"
             except Exception:
                 return self.send_error(409, "Check date or reload case")
         else:
             return self.send_error(404)
         self.send_response(200)
+        self.send_header("X-Frame-Options", "DENY")
+        self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("Content-Type", mime)
         self.send_header("Cache-Control", "no-store")
         self.end_headers()
@@ -433,6 +538,10 @@ def tick(db, live=False):
     rows = read(db)
     if live:
         fresh = {"odoo" + x["key"]: x for x in snapshot()}
+        if COMPANY and any(
+            row.get("company") != COMPANY for row in [*fresh.values(), *rows.values()]
+        ):
+            raise ValueError("Unexpected company in workspace")
         for k, r in rows.items():
             if k not in fresh and r["status"] != "Closed":
                 r.update(status="Closed", note="No longer in overdue snapshot")
@@ -444,6 +553,14 @@ def tick(db, live=False):
                 r["status"], r["note"], events = investigate(r)
                 r["trace"] += events
                 save(db, k, r, "Imported")
+            elif (
+                "company" not in r
+                and "company" in x
+                and r["status"] != "Closed"
+                and all(r.get(f) == x[f] for f in x if f not in ("company", "reply"))
+            ):
+                r["company"] = x["company"]
+                db.execute("UPDATE cases SET body=? WHERE id=?", (json.dumps(r), k))
             elif r["status"] == "Closed" or any(
                 r.get(f) != x[f] for f in x if f != "reply"
             ):
@@ -481,10 +598,14 @@ if __name__ == "__main__":
     import sys
 
     DB.parent.mkdir(exist_ok=True, mode=0o700)
-    live = "--odoo" in sys.argv
+    live = "--odoo" in sys.argv or bool(COMPANY)
+    if COMPANY and not (DIRECTORY / "users.json").exists():
+        raise SystemExit("Create a pilot user first with access.py")
     if live:
         DB = DB.with_name("odoo.db")
     refresh_workspace(default_source())
-    server = ThreadingHTTPServer(("127.0.0.1", 8765), Handler)
+    server = ThreadingHTTPServer(
+        ("127.0.0.1", int(os.getenv("FLOW_PORT", "8765"))), Handler
+    )
     threading.Thread(target=scheduler, daemon=True).start()
     server.serve_forever()

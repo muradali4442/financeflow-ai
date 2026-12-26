@@ -28,6 +28,16 @@ def validate(tmp):
             page.on("pageerror", lambda e: errors.append(str(e)))
             page.goto(f"http://127.0.0.1:{server.server_port}")
             page.locator("#list button").first.wait_for()
+            with patch(
+                "assistant.classify", return_value={"task": "summary", "scope": "all"}
+            ):
+                page.locator("#assistantButton").click()
+                page.locator("#goal").fill("Summarize overdue balances over 14 days")
+                page.get_by_text("Preview plan", exact=True).click()
+                page.get_by_text("Run investigation", exact=True).click()
+                page.locator("#result").get_by_text("$4,270.00", exact=True).wait_for()
+                assert page.locator("#result [data-jump]").count() == 2
+                page.locator("#result [data-jump=demo101]").click()
             page.locator("#reply").fill("Unsent reply")
             page.locator("[data-key=demo102]").click()
             page.locator("[data-key=demo101]").click()

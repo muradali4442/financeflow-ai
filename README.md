@@ -8,6 +8,16 @@ An accounts receivable assistant for small teams using Odoo. It checks overdue b
 
 ![FinanceFlow dashboard with fictional accounts and a matched payment and execution timeline](docs/dashboard.png)
 
+## Ask FinanceFlow
+
+Select **Ask FinanceFlow**, choose one company, enter a goal and select **Preview plan**. Expand the invoices in scope. Only run the investigation if that list matches your intent. A completed report shows balances by currency, case links, evidence and draft previews.
+
+![Local recovery investigation using five synthetic invoices](docs/assistant.png)
+
+Try “Summarize balances over 14 days overdue” for two demo invoices totaling $4,270. “Prepare a recovery plan” investigates all five. “Investigate this invoice” limits the run to the selected record.
+
+The planner combines Ollama intent classification with explicit scope rules and six permitted workflows. It uses saved customer replies, not a live Gmail search. It cannot change accounting records, approve drafts or send email. Plans expire after ten minutes. An Odoo run refreshes balances first and checks local versions again before saving. Completed reports are historical snapshots. See the [pilot guide and rollout checklist](docs/pilot.md).
+
 ## Run the five-invoice demo
 
 Use Python 3.10 and a running Ollama server. No Gmail account, Docker or Odoo instance is needed for the demo.
@@ -110,7 +120,7 @@ LIVE=1 python -m unittest -v
 
 The offline suite uses synthetic data and mocked mail delivery. LIVE adds four example replies evaluated by Ollama. These examples do not establish production accuracy. The suite does not commit Odoo changes or send real mail.
 
-This is a single-user development application bound to loopback. SQLite and OAuth files are unencrypted. Keep local/ private. Avoid hosted tracing with sensitive data. Use fictional data for demonstrations. There is no multi-user authentication, automatic bank feed or always-on daemon.
+This is a single-user development application bound to loopback. SQLite and OAuth files are unencrypted. Keep local/ private. Avoid hosted tracing with sensitive data. Use fictional data for demonstrations. The default dashboard is unauthenticated. A separate restricted pilot mode supports local user roles. There is no automatic bank feed or always-on daemon.
 
 ### Browser regression check
 

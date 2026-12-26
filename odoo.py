@@ -4,14 +4,17 @@ import json
 import subprocess
 from pathlib import Path
 
+from access import COMPANY
+
 ROOT = Path(__file__).parent
 DATABASE = "odoo_dev"
 
 
 def snapshot():
-    query = """BEGIN READ ONLY;
+    scope = f"AND m.company_id={int(COMPANY)}" if COMPANY else ""
+    query = f"""BEGIN READ ONLY;
     SELECT coalesce(json_agg(r),'[]') FROM (
-    SELECT m.id::text AS key,m.name AS ref,p.name AS client,p.email,
+    SELECT m.id::text AS key,m.company_id::text AS company,m.name AS ref,p.name AS client,p.email,
     m.amount_residual AS amount,c.name AS currency,m.invoice_date_due AS due,
     '' AS reply,ARRAY(
     SELECT l.id FROM account_move_line l JOIN account_move b ON b.id=l.move_id
@@ -25,7 +28,7 @@ def snapshot():
     ORDER BY l.id) credits
     FROM account_move m JOIN res_partner p ON m.partner_id=p.id
     JOIN res_currency c ON c.id=m.currency_id
-    WHERE m.move_type='out_invoice' AND m.state='posted'
+    WHERE m.move_type='out_invoice' {scope} AND m.state='posted'
     AND m.amount_residual>0 AND m.invoice_date_due<CURRENT_DATE
     ORDER BY m.invoice_date_due,m.id) r; ROLLBACK;"""
     return json.loads(

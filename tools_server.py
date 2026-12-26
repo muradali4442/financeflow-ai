@@ -5,6 +5,7 @@ import sqlite3
 
 from mcp.server.fastmcp import FastMCP
 
+from access import COMPANY
 from app import DB, analytics, read
 
 server = FastMCP("FinanceFlow")
@@ -39,4 +40,6 @@ def case_history(case_id: str) -> list[str]:
 
 
 if __name__ == "__main__":
+    if COMPANY:
+        raise SystemExit("MCP is disabled in company pilot mode.")
     server.run(transport="stdio")

@@ -4,6 +4,7 @@ import argparse
 import sqlite3
 from datetime import date, timedelta
 
+from access import COMPANY
 from app import DB, read, save, sync_mail
 from integrations import gmail, latest, send
 from odoo import reconcile, snapshot
@@ -40,6 +41,10 @@ def deliver(db, api, key):
 
 
 if __name__ == "__main__":
+    if COMPANY:
+        raise SystemExit(
+            "Mail and reconciliation CLI unavailable in company pilot mode."
+        )
     parser = argparse.ArgumentParser()
     sub = parser.add_subparsers(dest="command", required=True)
     sub.add_parser("connect")

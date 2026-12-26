@@ -600,6 +600,73 @@
         gap: 5px;
       }
     }
+
+    #agent {
+      width: min(720px, 94%);
+      padding: 24px;
+    }
+    #agentContent,
+    #result,
+    #history,
+    .agentCard {
+      display: grid;
+      gap: 12px;
+      min-width: 0;
+    }
+    #agentContent {
+      margin-top: 14px;
+    }
+    #agent .chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    #agent .chips button {
+      font-size: 12px;
+      background: #eef7f4;
+      color: #08594e;
+      border: 0;
+      white-space: normal;
+    }
+    #agentStatus {
+      color: #8e550e;
+    }
+    #agentStatus:empty,
+    #result:empty {
+      display: none;
+    }
+    .agentCard {
+      border: 1px solid #dfe6e9;
+      border-radius: 12px;
+      padding: 16px;
+      overflow-wrap: anywhere;
+    }
+    .agentCard:first-child {
+      background: #f2f8f6;
+    }
+    .agentCard details,
+    .agentCard ol {
+      margin: 0;
+    }
+    #agent textarea {
+      margin: 0;
+    }
+    #agent h3 {
+      margin-top: 6px;
+    }
+    #agent button.link {
+      white-space: normal;
+    }
+    #assistantButton {
+      background: #125b53;
+      color: white;
+    }
+    #assistantButton:hover {
+      background: #10433e;
+    }
+    #batch:disabled {
+      display: none;
+    }
   </style>
   <header>
     <nav>
@@ -636,6 +703,8 @@
         >
           Sync now</button
         ><button onclick="exportCSV()" data-icon="download">Export CSV</button
+        ><button id="assistantButton" onclick="openAgent()">
+          ✧ Ask FinanceFlow</button
         ><button class="primary" id="batch" onclick="runAll()" data-icon="play">
           Analyze pending
         </button>
@@ -686,6 +755,50 @@
     <div id="panelBody"></div>
   </dialog>
   <div role="status" id="notice"></div>
+  <dialog id="agent" aria-labelledby="agentTitle">
+    <div class="row">
+      <h2 id="agentTitle">Ask FinanceFlow</h2>
+      <button aria-label="Close assistant" onclick="closeAgent()">✕</button>
+    </div>
+    <small
+      >Read-only · Uses saved replies and balance data. No mailbox search or
+      sending.</small
+    >
+    <div role="status" id="agentStatus"></div>
+    <div id="agentContent">
+      <div class="row">
+        <label for="goal"><b>What would you like to investigate?</b></label
+        ><select aria-label="Company" id="org" onchange="clearPlan()"></select>
+      </div>
+      <textarea
+        id="goal"
+        rows="2"
+        maxlength="500"
+        placeholder="Prepare a recovery plan for invoices over 14 days overdue"
+        oninput="clearPlan()"
+      ></textarea>
+      <div
+        class="chips"
+        onclick="
+          if (event.target.tagName === 'BUTTON') {
+            $('#goal').value = event.target.textContent;
+            clearPlan();
+          }
+        "
+      >
+        <button>Summarize overdue balances</button
+        ><button>Investigate this invoice</button><button>Find disputes</button
+        ><button>Prepare a recovery plan</button
+        ><button>Draft reminders for unanswered invoices</button>
+      </div>
+      <button class="primary" onclick="ask()">Preview plan</button>
+      <div id="result"></div>
+      <details>
+        <summary>Recent investigations</summary>
+        <div id="history"></div>
+      </details>
+    </div>
+  </dialog>
   <script>
     const $ = (s) => document.querySelector(s),
       esc = (s) =>
@@ -742,6 +855,146 @@
       $("#notice").textContent = t;
       timer = setTimeout(() => ($("#notice").textContent = ""), 4500);
     }
+    const agentBox = () => $("#agent");
+    let currentPlan;
+    function closeAgent() {
+      agentBox().close();
+    }
+    function inspectInvoice(key) {
+      if (!state.rows[key]) return;
+      closeAgent();
+      jump(key);
+    }
+    function companyName(key) {
+      return key === "demo" ? "Demo company" : "Company " + key;
+    }
+    function openAgent() {
+      if (!state || running) return;
+      const companies = [
+        ...new Set(
+          Object.values(state.rows)
+            .filter((r) => r.status !== "Closed")
+            .map((r) => r.company || "demo"),
+        ),
+      ];
+      const selected = state.rows[id]?.company || companies[0];
+      $("#org").innerHTML = companies
+        .map(
+          (key) =>
+            `<option value="${key}" ${key === selected ? "selected" : ""}>${companyName(key)}</option>`,
+        )
+        .join("");
+      $("#org").disabled = companies.length < 2;
+      $("#goal").value = "";
+      $("#result").innerHTML = "";
+      $("#history").innerHTML = "";
+      $("#agentStatus").textContent = companies.length
+        ? ""
+        : "No open invoices.";
+      agentBox().showModal();
+      loadHistory();
+    }
+    async function callAgent(body) {
+      const res = await fetch("/agent/" + state.source, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+      const value = await res.json().catch(() => ({}));
+      if (!res.ok)
+        throw Error(
+          value.error ||
+            (res.status === 429
+              ? "Already running two investigations. Try later."
+              : "Could not complete the request. Check your workspace and access."),
+        );
+      return value;
+    }
+    async function loadHistory() {
+      try {
+        const history = await callAgent({ action: "history" });
+        $("#history").innerHTML =
+          history
+            .map(
+              (item) =>
+                `<button class="entry" onclick="ask('report','${item.id}')"><span>${esc(item.title)}<small>${companyName(item.company)} · ${esc(new Date(item.created).toLocaleString())}</small></span><em>${item.done ? "Report" : "Plan"}</em></button>`,
+            )
+            .join("") || "<small>No investigations yet.</small>";
+      } catch (e) {
+        $("#agentStatus").textContent = e.message;
+      }
+    }
+    function displayPlan(p) {
+      currentPlan = p;
+      const ids = Object.keys(p.versions);
+      const rows = ids.map((key) => state.rows[key]?.ref || key);
+      const finished = !!p.results;
+      $("#org").value = p.company;
+      $("#goal").value = p.goal;
+      const totals = Object.entries(p.totals || {})
+        .map(([unit, value]) => money(Number(value), unit))
+        .join(" · ");
+      $("#result").innerHTML =
+        `<div class="agentCard"><div class="row"><h2>${esc(p.title)}</h2><em class="Match">${finished ? "Completed" : "Proposed plan"}</em></div>
+ <small>${companyName(p.company)} · ${esc(p.scope)} · ${p.days}+ days overdue · ${ids.length} in scope</small>
+ <small>Planner · ${esc(p.planner)} · ${esc(new Date(p.created).toLocaleString())}</small>
+ <ol>${p.steps.map((s) => "<li>" + esc(s) + "</li>").join("")}</ol>
+ <details><summary>Invoices in scope (${ids.length})</summary><p>${esc(rows.join(" · "))}</p></details>
+ ${
+   finished
+     ? `<h3>${p.results.length} results · ${p.ms} ms</h3><b>${esc(totals)}</b><div class="chips">${Object.entries(
+         p.breakdown || {},
+       )
+         .map(
+           ([label, n]) =>
+             '<em class="' + label + '">' + n + " " + esc(label) + "</em>",
+         )
+         .join(
+           "",
+         )}</div><small>Snapshot at ${esc(new Date(p.completed).toLocaleString())}. Open the case for its current status.</small>`
+     : '<small>Check the scope above. Search filters do not apply. This plan expires in 10 minutes.</small><button class="primary" onclick="ask(&quot;execute&quot;,currentPlan.id)">Run investigation</button>'
+ }</div>
+ ${(p.results || []).map((r) => `<div class="agentCard"><div class="row"><button class="link" data-jump="${r.key}">${esc(r.ref)} ↗</button><em class="${r.status}">${esc(r.status)}</em><b>${money(r.amount, r.currency)}</b></div><small>${r.days || 0} days overdue</small><p>${esc(r.note)}</p><details><summary>${r.draft ? "Preview reminder and evidence" : "View evidence"}</summary>${r.draft ? '<div class="note">' + esc(r.draft) + "</div>" : ""}<ul>${r.trace.map((t) => "<li>" + esc(t) + "</li>").join("")}</ul></details></div>`).join("")}`;
+      $("#result")
+        .querySelectorAll("[data-jump]")
+        .forEach((b) => (b.onclick = () => inspectInvoice(b.dataset.jump)));
+    }
+    async function ask(action = "propose", key) {
+      if (running) return;
+      if (action === "propose" && !$("#goal").value.trim())
+        return $("#goal").focus();
+      const request = {
+        action,
+        id: key,
+        goal: $("#goal").value.trim(),
+        company: $("#org").value,
+        selected: id,
+      };
+      running = true;
+      $("#agentContent").inert = true;
+      $("#agentStatus").textContent =
+        action === "execute"
+          ? "Checking balances and saved evidence…"
+          : "Preparing your investigation…";
+      try {
+        const p = await callAgent(request);
+        displayPlan(p);
+        $("#agentStatus").textContent = p.results
+          ? "Verified against saved invoice versions. No email or accounting changes."
+          : "";
+        await loadHistory();
+      } catch (e) {
+        $("#agentStatus").textContent = e.message;
+      } finally {
+        running = false;
+        $("#agentContent").inert = false;
+      }
+    }
+    function clearPlan() {
+      $("#agentStatus").textContent = "";
+      $("#result").innerHTML = "";
+    }
+
     function endpoint(source = state?.source) {
       return source ? "/cases/" + source : "/cases";
     }
@@ -830,6 +1083,16 @@
  ${entries(mail, true) || "<p>No imported replies.</p>"}
  <h3>Notifications · ${alerts.length}</h3>${state.health.failed ? '<p class="warn">Balance refresh failed. Check your connection.</p>' : ""}
  ${entries(alerts, false) || "<p>No invoices need attention.</p>"}`;
+      if (state.company && type === "workspace") {
+        $("#panelBody").innerHTML =
+          "<p>Company " +
+          esc(state.company) +
+          " · " +
+          esc(state.actor) +
+          " · " +
+          esc(state.role) +
+          "</p><p>Restricted pilot · Odoo balances only. Gmail, uploads and demo switching are disabled.</p>";
+      }
       if (!d.open) d.showModal();
     }
     function resetFilters() {
@@ -901,6 +1164,10 @@
               r.status === "Outbox" ||
               (r.followup && r.followup <= state.today)),
         ).length;
+      $("#assistantButton").hidden = state.role === "viewer";
+      $("#assistantButton").style.display =
+        state.role === "viewer" ? "none" : "";
+      $('[aria-label="Sync now"]').disabled = state.role === "viewer";
       updateHealth();
       const units = [...new Set(Object.values(rows).map((r) => r.currency))];
       if (!units.includes(currency)) currency = units[0];
@@ -944,7 +1211,8 @@
       if (!visible.some(([k]) => k === id)) id = visible[0]?.[0];
       $("#count").textContent = visible.length + " shown";
       const pending = visible.filter(([, r]) => r.status === "Pending").length;
-      $("#batch").disabled = !pending;
+      $("#batch").disabled =
+        !pending || ["viewer", "reviewer"].includes(state.role);
       $("#batch").lastChild.textContent = pending
         ? "Analyze pending (" + pending + ")"
         : "No pending invoices";
@@ -982,7 +1250,7 @@
       const frozen = ["Outbox", "Sent", "Sending", "Closed"].includes(r.status),
         d = edits.get(id),
         stale = d && d.version !== r.version;
-      panel.innerHTML = `<div class="row"><div><small>${esc(r.ref)} · ${esc(id)}</small><h2>${esc(r.client)}</h2></div><em class="${r.status}">${r.status}</em></div>
+      panel.innerHTML = `<div class="row"><div><small>${esc(r.ref)} · ${esc(id)}${r.company ? " · Company " + esc(r.company) : ""}</small><h2>${esc(r.client)}</h2></div><em class="${r.status}">${r.status}</em></div>
  ${r.source === "odoo" ? `<a href="http://127.0.0.1:8069/odoo/invoicing/${encodeURIComponent(r.key)}" target="_blank" rel="noopener noreferrer">Open in Odoo ↗</a>` : ""}
  <div class="row money"><div><small>${r.status === "Closed" ? "Last balance" : "Outstanding"}</small><strong>${money(r.amount)}</strong></div><div><small>Due date</small><strong>${new Date(r.due + "T12:00:00").toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}</strong></div><div><small>${r.followup ? "Next check" : "Overdue"}</small><strong>${r.followup || (r.status === "Closed" ? "—" : age(r) + " days")}</strong></div></div>
  <div class="row"><label for="reply"><b>Customer reply</b></label><button class="link" id="discard" onclick="discard()">Discard edits</button></div>
@@ -1000,6 +1268,23 @@
    .reverse()
    .map((t) => "<li>" + esc(t) + "</li>")
    .join("")}</ol></details>`;
+      if (state.company) {
+        panel
+          .querySelectorAll("input[type=file]")
+          .forEach((el) => el.closest("details").remove());
+        if (state.role !== "analyst")
+          panel
+            .querySelectorAll(
+              'button[onclick="act()"],#reply,input[type=date],button[onclick*=schedule]',
+            )
+            .forEach((el) => (el.disabled = true));
+        if (state.role !== "reviewer")
+          panel
+            .querySelectorAll(
+              "button[onclick*=approve],button[onclick*=recall],#note",
+            )
+            .forEach((el) => (el.disabled = true));
+      }
       const mark = () => {
         $("#discard").style.display = edits.has(id) ? "block" : "none";
         $("#dirty").textContent = edits.has(id)
@@ -1203,7 +1488,7 @@
       if (
         running ||
         document.hidden ||
-        $("dialog").open ||
+        $("dialog[open]") ||
         document.activeElement?.matches("input,textarea,select")
       )
         return;
