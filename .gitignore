@@ -1,0 +1,9 @@
+local/
+__pycache__/
+.venv/
+.ruff_cache/
+.env*
+*.db*
+*.pdf
+*credentials*.json
+*token*.json

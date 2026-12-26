@@ -1,0 +1,126 @@
+import base64
+import io
+import re
+import subprocess
+import tempfile
+from email import policy
+from email.message import EmailMessage
+from email.parser import BytesParser
+from email.utils import parseaddr
+from pathlib import Path
+
+from pypdf import PdfReader
+
+LOCAL = Path(__file__).parent / "local"
+
+
+def extract(data):
+    if len(data) > 6000000:
+        raise ValueError("PDF too large")
+    pdf = PdfReader(io.BytesIO(data))
+    if len(pdf.pages) > 5:
+        raise ValueError("Maximum five pages")
+    text = []
+    for n, page in enumerate(pdf.pages, 1):
+        content = page.extract_text()
+        if not content.strip():
+            with tempfile.TemporaryDirectory() as tmp:
+                prefix = tmp + "/page"
+                subprocess.run(
+                    [
+                        "pdftoppm",
+                        "-singlefile",
+                        "-f",
+                        str(n),
+                        "-scale-to",
+                        "1800",
+                        "-png",
+                        "-",
+                        prefix,
+                    ],
+                    input=data,
+                    check=True,
+                    timeout=20,
+                )
+                content = subprocess.check_output(
+                    ["tesseract", prefix + ".png", "stdout"], text=True, timeout=30
+                )
+        text.append(content)
+    body = " ".join(" ".join(text).split())
+
+    def find(pattern):
+        m = re.search(pattern, body, re.I)
+        return m.group(1) if m else None
+
+    return dict(
+        invoice=find(r"\b(INV[-/][A-Z0-9/-]+)"),
+        transaction=find(
+            r"(?:transaction|transfer|reference|ref)\s*(?:id)?[: #]+([A-Z0-9/-]+)"
+        ),
+        amount=find(r"((?:USD|EUR|GBP|AED|PKR)\s*[\d,.]+)"),
+        excerpt=body[:750],
+    )
+
+
+def gmail():
+    from google.auth.transport.requests import Request
+    from google.oauth2.credentials import Credentials
+    from google_auth_oauthlib.flow import InstalledAppFlow
+    from googleapiclient.discovery import build
+
+    path = LOCAL / "token.json"
+    scopes = [
+        "https://www.googleapis.com/auth/gmail." + s for s in ("readonly", "send")
+    ]
+    creds = (
+        Credentials.from_authorized_user_file(str(path), scopes)
+        if path.exists()
+        else None
+    )
+    if creds and creds.expired and creds.refresh_token:
+        creds.refresh(Request())
+    if not creds or not creds.valid:
+        creds = InstalledAppFlow.from_client_secrets_file(
+            str(LOCAL / "credentials.json"), scopes
+        ).run_local_server(port=0)
+    path.write_text(creds.to_json())
+    path.chmod(0o600)
+    return build("gmail", "v1", credentials=creds).users().messages()
+
+
+def parse_reply(raw, row):
+    msg = BytesParser(policy=policy.default).parsebytes(raw)
+    if parseaddr(str(msg["From"]))[1].lower() != row["email"].lower():
+        return
+    if not re.search(
+        r"(?<![\w/-])" + re.escape(row["ref"]) + r"(?![\w/-])", str(msg["Subject"])
+    ):
+        return
+    part = msg.get_body(preferencelist=("plain",))
+    text = part.get_content() if part else "Manual review required for HTML email"
+    return text.split("\n>")[0].strip()[:3000] or "Review empty message"
+
+
+def latest(api, row):
+    if not row.get("email"):
+        return
+    q = "in:inbox from:" + row["email"] + ' subject:"' + row["ref"] + '"'
+    for m in api.list(userId="me", q=q, maxResults=5).execute().get("messages", []):
+        raw = api.get(userId="me", id=m["id"], format="raw").execute()["raw"]
+        body = parse_reply(base64.urlsafe_b64decode(raw), row)
+        if body:
+            return m["id"], body
+
+
+def send(api, row):
+    msg = EmailMessage()
+    msg["To"] = row["email"]
+    if (
+        len(msg["To"].addresses) != 1
+        or msg["To"].addresses[0].addr_spec != row["email"]
+    ):
+        raise ValueError("Check recipient")
+    msg["Subject"] = "Payment reminder " + row["ref"]
+    msg.set_content(row["note"])
+    encoded = base64.urlsafe_b64encode(msg.as_bytes()).decode()
+    return api.send(userId="me", body={"raw": encoded}).execute()["id"]

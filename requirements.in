@@ -1,0 +1,5 @@
+langgraph>=1,<2
+mcp>=1.12,<2
+pypdf>=6
+google-api-python-client>=2
+google-auth-oauthlib>=1

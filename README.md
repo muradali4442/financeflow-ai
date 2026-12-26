@@ -1,0 +1,96 @@
+# FinanceFlow AI
+
+[![Tests](https://github.com/muradali4442/financeflow-ai/actions/workflows/tests.yml/badge.svg)](https://github.com/muradali4442/financeflow-ai/actions/workflows/tests.yml)
+
+An accounts receivable assistant for small teams using Odoo. It checks overdue balances, reads customer replies with a local language model and pauses reminders when a payment or dispute needs investigation.
+
+![FinanceFlow dashboard with fictional accounts and a matched payment](docs/dashboard.png)
+
+## Run the five-invoice demo
+
+Use Python 3.10 and a running Ollama server. No Gmail account, Docker or Odoo instance is needed for the demo.
+
+```sh
+git clone https://github.com/muradali4442/financeflow-ai.git
+cd financeflow-ai
+python3.10 -m venv .venv
+source .venv/bin/activate
+python -m pip install -U pip
+python -m pip install -r requirements.txt
+ollama pull qwen2.5:1.5b
+python app.py
+```
+
+Open [the dashboard](http://127.0.0.1:8765) and choose **Analyze pending**. Only the demo ledger is used. Change a reply and click **Analyze invoice** to rerun a case. Switching cases discards unsaved edits. Set FLOW_MODEL to try another Ollama model with structured output support.
+
+| Customer | What to try | Expected outcome |
+|---|---|---|
+| Juniper Studio | No reply on file | Inspect a reminder and approve it into the local outbox |
+| Atlas Works | Customer claims a transfer | Missing ledger evidence holds the reminder |
+| Cedar Labs | Returned goods and incorrect total | Route to billing for review |
+| Summit Supply | Promise to pay | Select a check date and let the scheduler revisit the balance |
+| Lumen Design | Receipt reference TX800 | Compare the matched invoice, amount and currency against the demo ledger |
+
+## How decisions work
+
+```mermaid
+flowchart TD
+  A[Invoice and reply] --> B{LangGraph planner}
+  B -->|Open credit| C[Hold for reconciliation review]
+  B -->|No reply| D[Template draft]
+  B -->|Reply| E[Local Ollama tool selection]
+  E -->|Payment claim| C
+  E -->|Dispute, unknown or offline| F[Human review]
+  E -->|Promise| G[Operator selects date]
+  G --> H[Scheduled balance check]
+  H -->|Still overdue| B2[Prepare follow-up for review]
+  D --> I[Local approval queue]
+  B2 --> I
+  I --> J[Operator confirmation and fresh checks]
+  J --> K[Gmail delivery]
+```
+
+The graph routes each case to a constrained action. The model cannot issue SQL, send mail or reconcile accounts. Case versions prevent stale approvals. SQLite retains decisions across restarts. The dashboard groups outstanding balances by currency and shows aging bands, exposure over 14 days, balance-weighted age and review counts.
+
+**Documents.** Upload a trusted PDF under the case. The extractor reads up to five pages and 6 MB, shows text and attempts to identify an INV reference, transaction ID and amount. Install Poppler and Tesseract for scanned pages. Extraction uses simple patterns and supports a limited set of currency codes. An upload places the case on hold. It never counts as proof of settlement. Document cases require manual resolution outside the mail workflow.
+
+## Optional integrations
+
+**Odoo 20 development environment.** Use a local Docker Compose project with services named db and odoo, PostgreSQL user odoo and database odoo_dev. Place this folder under the Compose project or set COMPOSE_FILE to its absolute path. Start the db service, stop the demo and run:
+
+```sh
+python app.py --odoo
+```
+
+The local adapter reads posted, overdue customer invoices across companies through SQL. It bypasses Odoo record rules. Use only in an authorized, isolated development database. The Odoo workspace uses local/odoo.db, separate from local/cases.db. Keep the server running for one-minute checks. Refresh the browser to see results. The scheduler rechecks promises and prepares a new draft seven days after a confirmed send if a balance remains. Changed records go to review. It does not send automatically.
+
+**Gmail.** Enable Gmail API in your Google Cloud project, create a Desktop OAuth client and save its downloaded JSON as local/credentials.json. Use a test mailbox. Run these commands from a second activated terminal, replacing example IDs with the IDs shown in the dashboard.
+
+```sh
+python manage.py sync
+python manage.py send odoo123
+```
+
+Sync opens consent on first use and requests Gmail read and send access. It searches the inbox by sender and invoice subject and imports one matching message per case from up to five results. Run sync again to fetch new replies. Attachments are handled separately through dashboard upload. Sending requires a local approval and typed confirmation. The command checks the Odoo snapshot and mailbox again. If interrupted during delivery, verify the Gmail Sent folder before resolving a Sending state manually. Sender matching is a routing hint, never proof of payment.
+
+**Reconciliation.** The app proposes exact posted payment or bank statement credits for the same receivable account, partner, company and company currency. Multiple matches require review. Verify the payer, record IDs, invoice and transaction reference in Odoo. The command below can change real records in the configured development database after typed confirmation.
+
+```sh
+python manage.py reconcile 123 456
+```
+
+The arguments are the numeric invoice ID and outstanding journal line ID. The adapter checks for a unique candidate, locks journal lines, validates balances through the Odoo shell and uses the invoice reconciliation method. Partial and foreign-currency matches are excluded. This path requires a compatible Odoo installation. Test on a disposable database before use.
+
+**MCP.** Start the dashboard once to initialize SQLite. Configure a local stdio client with the absolute path to .venv/bin/python and the absolute path to tools_server.py as its only argument. Tools are aging_report, list_cases and case_history. They default to demo data. Set FLOW_ODOO=1 only for a trusted client authorized to see invoice data.
+
+## Verification and limits
+
+```sh
+python -m pip install reportlab
+python -m unittest -v
+LIVE=1 python -m unittest -v
+```
+
+The offline suite uses synthetic data and mocked mail delivery. LIVE adds four example replies evaluated by Ollama. These examples do not establish production accuracy. The suite does not commit Odoo changes or send real mail.
+
+This is a single-user development application bound to loopback. SQLite and OAuth files are unencrypted. Keep local/ private. Avoid hosted tracing with sensitive data. Use fictional data for demonstrations. There is no multi-user authentication, automatic bank feed or always-on daemon.

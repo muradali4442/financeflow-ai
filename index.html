@@ -1,0 +1,91 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FinanceFlow · Receivables</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f6f7;color:#152f38;font:15px/1.5 system-ui}
+header,.row{display:flex;align-items:center;justify-content:space-between;gap:12px}
+header{background:#102e36;color:white;padding:19px 6%;font-size:20px}header span{font-size:13px;color:#92e7cc}
+main{width:min(1120px,92%);margin:38px auto}h1{letter-spacing:-1px;margin:0}h2{margin:4px 0}
+small,label{display:block;color:#60737d;font-size:13px}label{margin-top:22px;font-weight:600}
+section{display:grid;grid-template-columns:42% 1fr;gap:22px;margin-top:24px;align-items:start}
+article,aside{background:white;border:1px solid #dae2e5;border-radius:16px;overflow:hidden}
+article{padding:26px}button,input,textarea{font:inherit;border:1px solid #d5dfe2;border-radius:9px;padding:10px 15px;background:white;color:inherit}
+button{cursor:pointer;font-weight:600}button:hover{background:#edf8f6}button.primary{color:white;background:#087663;border:none}
+aside button{display:block;width:100%;text-align:left;border:none;border-bottom:1px solid #e6eaed;border-radius:0;padding:19px}
+.active{background:#e5f6ef;box-shadow:inset 4px 0 #088368}
+em{font:600 12px system-ui;color:#785217;background:#fff2d6;padding:4px 9px;border-radius:8px}
+textarea{width:100%;margin:7px 0;resize:vertical}p{white-space:pre-wrap;background:#f2f6fa;padding:16px;border-radius:10px}
+li{font-size:13px;color:#48616b}body.busy main{pointer-events:none;opacity:.65}
+@media(max-width:740px){section{grid-template-columns:1fr}aside{max-height:230px;overflow:auto}.row{flex-wrap:wrap}}
+
+#metrics{display:grid;gap:12px;margin:22px 0}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:22px;align-items:center}
+.grid b{font-size:23px}
+.bar{display:flex;height:10px;overflow:hidden;border-radius:8px;margin:12px 0}
+#metrics article{padding:18px 24px}
+aside{max-height:680px;overflow:auto}
+details{margin-top:18px}summary{cursor:pointer;color:#087663;font-weight:600}
+input{max-width:100%}pre{white-space:pre-wrap;overflow-wrap:anywhere}
+</style>
+<header><b>↗ FinanceFlow</b><span id="model">Local workspace</span></header>
+<main><div class="row"><h1>Receivables</h1><button onclick="runAll()">Analyze pending</button></div>
+<small id="summary"></small><div id="metrics"></div><section><aside></aside><article></article></section></main>
+<script>
+const $=s=>document.querySelector(s), esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
+let state,id
+async function request(data){
+ const res=await fetch('/cases',data?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)}:{})
+ if(!res.ok)throw Error('Check the date or reload the page to refresh the case.')
+ state=await res.json()
+ id??=Object.keys(state.rows)[0]
+ render()
+}
+function selectCase(key){id=key;render()}
+function render(){
+ const {rows,model,today}=state,r=rows[id]
+ $('#model').textContent='Local · '+model
+ $('#summary').textContent=(r?.source==='demo'?'Sample data':'Odoo snapshot')+' · '+Object.values(rows).filter(x=>x.status!=='Closed').length+' overdue invoices · Checks every minute · Refresh to see changes'
+ const money=n=>n.toLocaleString(undefined,{maximumFractionDigits:2})
+ $('#metrics').innerHTML=Object.entries(state.analytics).map(([currency,a])=>`<article><div class="grid">
+ <div><small>Overdue · ${esc(currency)}</small><b>${money(a.total)}</b></div>
+ <div><small>Balance-weighted age</small><b>${Math.round(a.weighted/a.total)} days</b></div>
+ <div><small>Needs review</small><b>${a.review} / ${a.count}</b></div>
+ <div><small>Over 14 days</small><b>${money(a.bands[2]+a.bands[3])}</b></div></div>
+ <div class="bar">${a.bands.map((v,i)=>`<div style="width:${100*v/a.total}%;background:${['#22847c','#6e93bb','#d29a47','#b45455'][i]}"></div>`).join('')}</div>
+ <div class="row">${a.bands.map((v,i)=>`<small>${['1–7','8–14','15–30','31+'][i]} days · ${money(v)}</small>`).join('')}</div></article>`).join('')
+ const frozen=['Outbox','Sent','Sending','Closed'].includes(r?.status)
+ $('aside').innerHTML=Object.entries(rows).map(([k,x])=>`<button class="${id===k?'active':''}" onclick="selectCase('${k}');"><div class="row">${esc(x.client)}<b>${esc(x.currency)} ${x.amount.toLocaleString()}</b></div><div class="row"><small>${esc(x.ref)} · ${Math.round((Date.parse(today)-Date.parse(x.due))/86400000)} days overdue</small><em>${x.followup<=today?'Check today':x.status}</em></div></button>`).join('')
+ if(!r){$('section article').textContent='No overdue invoices.';return}
+ $('section article').innerHTML=`<small>${esc(r.ref)} · Due ${esc(r.due)} · ${esc(id)}</small><h2>${esc(r.client)}</h2>
+ <label for="reply">Customer reply</label><textarea rows="3" maxlength="3000" id="reply" placeholder="No reply supplied" ${frozen?'disabled':''}>${esc(r.reply)}</textarea>
+ ${frozen?'': '<button onclick="act()">Analyze invoice</button>'}
+ ${r.note?'<label>'+r.status+'</label><p>'+esc(r.note)+'</p>':''}
+ ${r.status==='Draft'?`<button class="primary" onclick="act('approve')">Approve for local outbox</button>`:''}
+ ${r.status==='Promise'?`<input type="date" min="${today}"><button onclick="act('schedule')">Schedule check</button>`:''}
+ ${frozen?'':'<details><summary>Inspect invoice or receipt PDF</summary><small>Up to 5 pages, 6 MB. Analyze edits before uploading.</small><input type="file" accept="application/pdf" onchange="upload(this)"></details>'}
+ ${r.document?'<pre>'+esc(JSON.stringify(r.document,null,2))+'</pre>':''}
+ <label>Activity</label><ol>${r.trace.map(t=>'<li>'+esc(t)+'</li>').join('')}</ol>`
+}
+async function busy(fn){
+ document.body.className='busy';$('#model').textContent='Analyzing locally…'
+ try{await fn()}catch(e){alert(e.message)}finally{document.body.className='';$('#model').textContent='Local · '+state.model}
+}
+function act(action='run'){
+ const reply=$('textarea').value,r=state.rows[id]
+ if(action!=='run'&&reply!==r.reply)return alert('Analyze the changed reply first.')
+ busy(()=>request({id,action,version:r.version,reply,when:$('input[type=date]')?.value}))
+}
+function upload(el){
+ const f=el.files[0],r=state.rows[id]
+ if(!f)return
+ if(f.size>6000000||$('textarea').value!==r.reply)return alert('Check file size and analyze any edits first.')
+ busy(async()=>{
+ const file=await new Promise((ok,no)=>{const reader=new FileReader();reader.onload=()=>ok(reader.result.split(',')[1]);reader.onerror=no;reader.readAsDataURL(f)})
+ await request({id,action:'pdf',version:r.version,file})
+ })
+}
+function runAll(){const edited=$('textarea')?.value;busy(async()=>{
+ for(const [key,r] of Object.entries(state.rows))if(r.status==='Pending')
+ await request({id:key,version:r.version,action:'run',reply:key===id?edited:r.reply})
+})}
+request()
+</script>
