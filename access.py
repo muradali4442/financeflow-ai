@@ -15,13 +15,23 @@ if COMPANY is not None and not re.fullmatch("[1-9][0-9]{0,8}", COMPANY):
 DIRECTORY = Path(__file__).parent / "local" / ("company-" + COMPANY if COMPANY else "")
 ROLES = {
     "viewer": {"history", "report"},
-    "analyst": {"history", "report", "propose", "execute", "run", "schedule", "sync"},
+    "analyst": {
+        "history",
+        "report",
+        "propose",
+        "execute",
+        "run",
+        "submit",
+        "schedule",
+        "sync",
+    },
     "reviewer": {
         "history",
         "report",
         "propose",
         "execute",
         "approve",
+        "return",
         "recall",
         "sync",
     },
@@ -56,13 +66,19 @@ if __name__ == "__main__":
 
     parser = argparse.ArgumentParser()
     parser.add_argument("name")
-    parser.add_argument("role", choices=[*ROLES, "remove"])
+    parser.add_argument("role", nargs="?", choices=[*ROLES, "remove"])
     args = parser.parse_args()
     if not COMPANY or not re.fullmatch("[a-zA-Z0-9_.-]{1,60}", args.name):
         parser.error("Set FLOW_COMPANY_ID and provide a simple account name.")
     DIRECTORY.mkdir(parents=True, mode=0o700, exist_ok=True)
     file = DIRECTORY / "users.json"
     users = json.loads(file.read_text()) if file.exists() else {}
+    if args.role is None:
+        if args.name != "list":
+            parser.error("Provide a role or use access.py list")
+        for name, account in sorted(users.items()):
+            print(name, account["role"])
+        raise SystemExit
     if args.role == "remove":
         users.pop(args.name, None)
     else:

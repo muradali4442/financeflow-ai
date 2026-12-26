@@ -78,6 +78,9 @@ def metrics(conn):
     row = conn.execute("""SELECT last_check,failed,heartbeat>now()-interval '35 seconds',
         (SELECT count(*) FROM jobs WHERE status IN ('queued','running')),
         (SELECT count(*) FROM jobs WHERE status='failed' AND finished>now()-interval '24 hours')
+        ,(SELECT count(*) FROM jobs WHERE kind='investigation' AND status='done' AND finished>now()-interval '24 hours'),
+        (SELECT round(avg(extract(epoch from finished-created)),1)::float FROM jobs WHERE kind='investigation' AND status='done' AND finished>now()-interval '24 hours'),
+        (SELECT count(*) FROM jobs WHERE attempts>1 AND created>now()-interval '24 hours')
         FROM runtime""").fetchone()
     return dict(
         checked=row[0].isoformat() if row[0] else None,
@@ -85,6 +88,9 @@ def metrics(conn):
         online=bool(row[2]),
         pending=row[3],
         failures=row[4],
+        completed=row[5],
+        seconds=row[6],
+        retried=row[7],
         backend="PostgreSQL",
     )
 

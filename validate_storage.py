@@ -79,6 +79,9 @@ class StorageTests(unittest.TestCase):
         jobs.once("demo")
         with storage.pg(self.root, "demo") as conn:
             self.assertEqual(jobs.finish(conn, abandoned), 0)
+            info = jobs.metrics(conn)
+            self.assertEqual((info["completed"], info["retried"]), (1, 1))
+            self.assertIsNotNone(info["seconds"])
             status = jobs.status(conn, "analyst", key)
             self.assertEqual((status["state"], status["attempts"]), ("done", 2))
         result = app.agent_request("demo", dict(action="report", id=key), "analyst")

@@ -191,12 +191,34 @@ class Pilot(unittest.TestCase):
                     )
                     approve = dict(action="approve", id="odoo17", version=1)
                     self.assertEqual(call("analyst", data=approve), 403)
+                    self.assertEqual(call("reviewer", data=approve), 409)
+                    submit = dict(approve, action="submit", note="Please confirm")
+                    self.assertEqual(call("reviewer", data=submit), 403)
+                    self.assertEqual(call("analyst", data=submit), 200)
+                    approve["version"] = 2
+                    self.assertEqual(
+                        call("reviewer", data=dict(approve, note="Changed")), 409
+                    )
+                    self.assertEqual(
+                        call(
+                            "reviewer",
+                            data=dict(approve, action="return", reason="Check date"),
+                        ),
+                        200,
+                    )
+                    self.assertEqual(call("analyst", data=dict(submit, version=3)), 200)
+                    approve["version"] = 4
                     self.assertEqual(call("reviewer", data=approve), 200)
                     self.assertEqual(call("reviewer", data=approve), 409)
                     with sqlite3.connect(app.DB) as db:
                         self.assertEqual(
                             db.execute("select actor,action from audit").fetchall(),
-                            [("reviewer", "approve")],
+                            [
+                                ("analyst", "submit"),
+                                ("reviewer", "return"),
+                                ("analyst", "submit"),
+                                ("reviewer", "approve"),
+                            ],
                         )
                     with patch.object(
                         app, "snapshot", return_value=[dict(fixture, company="2")]

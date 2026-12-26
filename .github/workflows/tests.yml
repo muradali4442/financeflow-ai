@@ -13,6 +13,9 @@ jobs:
           cache: pip
       - run: python -m pip install -r requirements.txt reportlab
       - run: python -m unittest -v
+      - run: python -m pip install playwright
+      - run: python validate_approval.py
+      - run: python validate_ui.py
   care-budget:
     runs-on: ubuntu-latest
     services:

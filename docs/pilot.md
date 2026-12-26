@@ -11,8 +11,10 @@ export FLOW_COMPANY_ID=1
 python access.py alex analyst
 python access.py sam reviewer
 python access.py lee viewer
-python app.py --odoo
+python access.py list
 ```
+
+Follow the [PostgreSQL setup](storage.md) with the company profile selected. Then run `python pilot.py check` and `python pilot.py start`. This launcher requires the company ID, analyst and reviewer roles, private account and connection files, active PostgreSQL, a local model and an accessible Odoo snapshot. It checks every returned company ID. It does not install a system service. The ordinary `app.py` entry point remains available for development.
 
 Passwords are entered interactively and salted scrypt hashes are stored in the company directory. To change a password or role, rerun the appropriate access command. To revoke access, run `python access.py alex remove`. Do not reuse account names because history is keyed by name. Use separate private browser sessions and close them completely after use. The browser caches Basic credentials.
 
@@ -23,9 +25,22 @@ Open http://127.0.0.1:8765 and verify the company, username and role under **Odo
 | Read company cases and export CSV | Yes | Yes | Yes |
 | Check balances and run investigations | No | Yes | Yes |
 | Analyze replies and schedule checks | No | Yes | No |
-| Edit a reminder at approval, approve or recall locally | No | No | Yes |
+| Edit and submit a draft | No | Yes | No |
+| Return with feedback, approve or recall locally | No | No | Yes |
 
 Gmail, document upload, demo switching, the operator CLI and MCP launch are disabled in this profile. Local approval cannot send mail. The audit table records successful dashboard case mutations with timestamp, account, action, case and prior version. It is not immutable and does not cover exports or all system activity.
+
+## Review and monitoring
+
+An analyst opens a Draft, edits it and chooses **Submit for approval**. A different reviewer filters by **Awaiting approval**, reads the exact wording and approves it locally or selects **Return with feedback**. The analyst can then revise and resubmit. An invoice reanalysis invalidates the submission. A local recall requires another submission. Reviewers cannot change the approved text. Development mode retains its single-user controls.
+
+Open **Odoo workspace** for the past 24 hours of completed investigations, mean time from enqueue to completion, failed jobs and retries. Run `python pilot.py status` for JSON reporting against the selected Odoo store. Exit 0 means the worker heartbeat is current and the last successful balance check is under three minutes old with no current sync failure. Exit 1 signals degraded health and 2 indicates a check error. Inspect historical failures separately. This check does not exercise model inference.
+
+## Regression checks
+
+Run `python evaluate_agent.py` with local Ollama. Ten synthetic examples cover three rules-based paths and seven model-routed replies. The report lists tool choices, elapsed times, outcomes, incorrect drafts, false matches and unsupported TX references in the generated note. Offline inference fails the check. These fixtures cannot establish accuracy on company records or detect every invented claim.
+
+With Chrome and Playwright installed, run `python validate_approval.py` to exercise three separate browser sessions against temporary accounts. Run `python validate_ui.py` for the general workflow and layout checks. Both use temporary data.
 
 ## Acceptance checks
 

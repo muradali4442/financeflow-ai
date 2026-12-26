@@ -23,6 +23,7 @@ ROOT = Path(__file__).parent
 MODEL = os.getenv("FLOW_MODEL", "qwen2.5:1.5b")
 TODAY = date.today
 lock = threading.Lock()
+login_slots = threading.BoundedSemaphore(3)
 samples = [
     ("Juniper Studio", 2450, 24, ""),
     (
@@ -231,7 +232,7 @@ def seed(db, source="demo"):
         )
 
 
-def action(db, data):
+def action(db, data, actor="local"):
     storage.write_lock(db)
     key = data["id"]
     r = json.loads(
@@ -250,7 +251,41 @@ def action(db, data):
     ):
         raise ValueError("Case changed. Refresh first.")
     r.pop("followup", None)
-    if recalling:
+    if COMPANY:
+        if data["action"] in ("submit", "approve", "return") and r["status"] != "Draft":
+            raise ValueError("Expected a draft")
+        if data["action"] in ("approve", "return"):
+            if not r.get("submitted") or r["submitted"] == actor:
+                raise ValueError("Independent reviewer required")
+            if data.get("note", r["note"]) != r["note"]:
+                raise ValueError("Cannot change submitted text")
+        elif data["action"] == "submit" and r.get("submitted"):
+            raise ValueError("Already submitted")
+        elif data["action"] == "run":
+            r.pop("submitted", None)
+            r.pop("feedback", None)
+    if COMPANY and data["action"] == "submit":
+        note = data["note"].strip()
+        if (
+            not note
+            or len(note) > 5000
+            or r.get("credits")
+            or r.get("document")
+            or r["reply"].strip()
+        ):
+            raise ValueError("Review draft and evidence")
+        r.pop("feedback", None)
+        r.update(note=note, submitted=actor)
+        r["trace"].append(f"{actor} submitted draft for review")
+    elif COMPANY and data["action"] == "return":
+        reason = data["reason"].strip()
+        if not reason or len(reason) > 500:
+            raise ValueError("Provide a reason")
+        r.pop("submitted")
+        r["feedback"] = reason
+        r["trace"].append(f"{actor} returned draft: {reason}")
+    elif recalling:
+        r.pop("submitted", None)
         r.update(status="Draft")
         r["trace"].append("Approval withdrawn • returned to drafts")
     elif data["action"] == "pdf":
@@ -270,7 +305,7 @@ def action(db, data):
         if note != r["note"]:
             r["trace"].append("Reminder edited by reviewer")
         r.update(status="Outbox", note=note)
-        r["trace"].append("Approved locally • no email sent")
+        r["trace"].append(f"{actor} approved locally • no email sent")
     elif data["action"] == "run":
         if COMPANY and r["reply"].strip() and not data["reply"].strip():
             raise ValueError("Cannot clear evidence in pilot mode")
@@ -355,7 +390,7 @@ def payload(source, data, actor="local", role="owner"):
             storage.write_lock(db)
             count = sync_mail(db, gmail())
         elif data and command != "sync":
-            action(db, data)
+            action(db, data, actor)
             db.execute(
                 "CREATE TABLE IF NOT EXISTS audit(at TEXT,actor TEXT,action TEXT,case_id TEXT,version INTEGER)"
             )
@@ -452,7 +487,13 @@ class Handler(BaseHTTPRequestHandler):
             and post
         ):
             return self.send_error(403)
-        identity = authenticate(self.headers.get("Authorization", ""))
+        if COMPANY and not login_slots.acquire(False):
+            return self.send_error(429)
+        try:
+            identity = authenticate(self.headers.get("Authorization", ""))
+        finally:
+            if COMPANY:
+                login_slots.release()
         if not identity:
             self.send_response(401)
             self.send_header("WWW-Authenticate", 'Basic realm="FinanceFlow"')
@@ -599,6 +640,8 @@ def tick(db, live=False):
                     note="Odoo record changed. Review before continuing.",
                 )
                 r.pop("followup", None)
+                r.pop("submitted", None)
+                r.pop("feedback", None)
                 save(db, k, r, "Rechecked Odoo")
     for k, r in read(db).items():
         if r["status"] in ("Scheduled", "Sent") and r.get("followup", "9999") <= str(

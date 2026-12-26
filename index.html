@@ -181,35 +181,6 @@
       letter-spacing: -1px;
       line-height: 1.26;
     }
-    .dark {
-      color: white;
-      background: linear-gradient(115deg, #113740, #155953);
-      position: relative;
-      border: none;
-    }
-    .dark:after {
-      content: "";
-      position: absolute;
-      inset: 0;
-      background: repeating-radial-gradient(
-        circle at 115% 140%,
-        transparent 0 11px,
-        #81ffe522 12px,
-        transparent 13px
-      );
-      mask-image: linear-gradient(90deg, transparent 35%, black);
-      pointer-events: none;
-    }
-    .dark small {
-      color: #bce0dc;
-    }
-    .dark select {
-      color: white;
-      background: #ffffff20;
-      border: none;
-      padding: 3px;
-      font-size: 12px;
-    }
     .bar {
       display: flex;
       gap: 3px;
@@ -229,21 +200,6 @@
       height: 8px;
       border-radius: 50%;
       margin-right: 5px;
-    }
-    .ring {
-      display: grid;
-      place-items: center;
-      width: 68px;
-      height: 68px;
-      border-radius: 100%;
-    }
-    .ring b {
-      display: grid;
-      place-items: center;
-      width: 54px;
-      height: 54px;
-      border-radius: 100%;
-      background: white;
     }
     .link {
       padding: 0;
@@ -303,17 +259,6 @@
     .person {
       min-width: 0;
       overflow-wrap: anywhere;
-    }
-    .avatar {
-      display: grid;
-      place-items: center;
-      border-radius: 12px;
-      width: 39px;
-      height: 39px;
-      font-weight: 650;
-      background: #e4f2ee;
-      color: #146955;
-      flex-shrink: 0;
     }
     em {
       display: inline-block;
@@ -435,9 +380,6 @@
       .card {
         padding: 16px;
       }
-      .avatar {
-        display: none;
-      }
       .tools,
       .actions {
         flex-wrap: wrap;
@@ -458,7 +400,6 @@
         flex-direction: column;
         margin: 17px 0;
       }
-      .ring,
       nav small {
         display: none;
       }
@@ -667,6 +608,156 @@
     #batch:disabled {
       display: none;
     }
+    /* Ledger typography and rules */
+    body {
+      background: #f6f5f0;
+      color: #202e40;
+    }
+    header {
+      background: #202e40;
+      border-bottom: 3px solid #d5a35b;
+    }
+    nav button {
+      background: transparent;
+      border-color: #637180;
+      color: white;
+    }
+    .brand {
+      font:
+        bold 24px Georgia,
+        serif;
+      letter-spacing: -0.7px;
+    }
+    .brand svg {
+      stroke: #edb665;
+    }
+    h1,
+    #detail h2,
+    .big {
+      font:
+        normal 37px/1.1 Georgia,
+        serif;
+      letter-spacing: -1px;
+    }
+    #detail h2 {
+      font-size: 27px;
+      margin: 6px 0;
+    }
+    h3,
+    .card h3 {
+      font-size: 11px;
+      letter-spacing: 1.2px;
+      text-transform: uppercase;
+    }
+    .title {
+      margin: 24px 0 18px;
+    }
+    button,
+    select,
+    input,
+    textarea,
+    .tools label,
+    dialog,
+    .note,
+    .agentCard {
+      border-radius: 4px;
+    }
+    #assistantButton,
+    button.primary {
+      background: #29486c;
+      color: white;
+      border: 1px solid #29486c;
+    }
+    #assistantButton:hover,
+    button.primary:hover {
+      background: #162e4b;
+    }
+    #metrics {
+      gap: 0;
+      border-block: 1px solid #aeb4b6;
+    }
+    .card,
+    article,
+    aside {
+      border-radius: 0;
+      box-shadow: none;
+      border-color: #d1d3d1;
+    }
+    .card,
+    .card.dark {
+      background: transparent;
+      color: inherit;
+      border: none;
+      padding-block: 16px;
+    }
+    .card + .card {
+      border-left: 1px solid #d1d3d1;
+    }
+    .dark small,
+    small {
+      color: #536172;
+    }
+    .dark select {
+      background: white;
+      color: inherit;
+    }
+    .bar {
+      height: 8px;
+      border-radius: 0;
+    }
+    .card .link {
+      align-self: flex-start;
+      text-align: left;
+    }
+    a,
+    button.link {
+      color: #315884;
+    }
+    #sort {
+      background: transparent;
+      border: none;
+      color: #315884;
+      font-size: 13px;
+      padding: 4px;
+    }
+    #list button {
+      padding: 11px 20px;
+    }
+    #list button.active {
+      background: #f9eedb;
+      box-shadow: inset 4px 0 #b16a25;
+    }
+    #list strong,
+    .money strong {
+      font-variant-numeric: tabular-nums;
+    }
+    #list .right strong {
+      font-family: ui-monospace, Menlo, monospace;
+    }
+    #detail {
+      border-top: 3px solid #29486c;
+    }
+    .note {
+      background: #f5f3ed;
+    }
+    @media (max-width: 750px) {
+      h1 {
+        font-size: 30px;
+      }
+      .big {
+        font-size: 23px;
+      }
+      .card {
+        padding: 10px;
+      }
+      .brand {
+        font-size: 20px;
+      }
+      .card:nth-child(2) {
+        border-left: none;
+        border-top: 1px solid #d1d3d1;
+      }
+    }
   </style>
   <header>
     <nav>
@@ -704,7 +795,7 @@
           Sync now</button
         ><button onclick="exportCSV()" data-icon="download">Export CSV</button
         ><button id="assistantButton" onclick="openAgent()">
-          ✧ Ask FinanceFlow</button
+          Ask FinanceFlow</button
         ><button class="primary" id="batch" onclick="runAll()" data-icon="play">
           Analyze pending
         </button>
@@ -716,7 +807,18 @@
         <div class="pad">
           <div class="row">
             <h2>Invoice queue</h2>
-            <small id="count"></small>
+            <div class="actions">
+              <small id="count"></small
+              ><select
+                id="sort"
+                aria-label="Sort invoices"
+                onchange="filterRows()"
+              >
+                <option value="age">Oldest first</option>
+                <option value="amount">Largest balance</option>
+                <option value="client">Customer A–Z</option>
+              </select>
+            </div>
           </div>
           <div class="tools">
             <label
@@ -826,7 +928,7 @@
       running = false;
     const edits = new Map(),
       review = ["Review", "Dispute", "Match"],
-      colors = ["#168975", "#58b7ad", "#e6a14e", "#ce6572"];
+      colors = ["#94b7b0", "#496e93", "#d39145", "#a24335"];
     const money = (n, c = currency) =>
         n.toLocaleString("en-US", { style: "currency", currency: c }),
       age = (r) =>
@@ -1089,7 +1191,7 @@
  <p>Choose the data source for this tab. The two workspaces keep separate invoices and approvals.</p>
  <button class="entry" onclick="syncNow('demo')" ${live ? "" : "disabled"}><span>Demo workspace<small>Fictional customers · no external services</small></span>${live ? "Switch →" : "Active"}</button>
  <button class="entry" onclick="syncNow('odoo')" ${live ? "disabled" : ""}><span>Odoo workspace<small>Live balances · local odoo_dev database</small></span>${live ? "Active" : "Switch →"}</button>
- <h3>Connections</h3><p>${live ? "Odoo · " + (state.health.failed ? "Last check failed" : "Last successful check " + esc(new Date(state.health.checked).toLocaleString())) : "Demo · "+(state.health.backend||"SQLite")}</p>
+ <h3>Connections</h3><p>${live ? "Odoo · " + (state.health.failed ? "Last check failed" : "Last successful check " + esc(new Date(state.health.checked).toLocaleString())) : "Demo · " + (state.health.backend || "SQLite")}</p>
  <p>Gmail · ${live ? (state.mailConfigured ? "Configured · manual import" : "Not configured") : "Unavailable in Demo"}</p>
  <p>Ollama · ${esc(state.model)}</p><small>Sync now checks balances. It never imports mail, sends reminders or posts accounting entries.</small>
  <div class="actions"><button class="primary" onclick="syncNow()">Sync now</button>${live ? '<a href="http://127.0.0.1:8069/odoo/invoicing" target="_blank" rel="noopener noreferrer">Open Odoo ↗</a>' : ""}</div>`
@@ -1108,6 +1210,11 @@
           " · " +
           esc(state.role) +
           "</p><p>Restricted pilot · Odoo balances only. Gmail, uploads and demo switching are disabled.</p>";
+      }
+      if (type === "workspace" && state.health.completed != null) {
+        const h = state.health;
+        $("#panelBody").innerHTML +=
+          `<hr><h3>Operations · past 24 hours</h3><p>${h.completed} investigations completed · ${h.seconds == null ? "No timing yet" : h.seconds + " s average including queue time"}</p><p>${h.failures} failed jobs · ${h.retried} jobs created with retries</p><small>Includes scheduled checks in failure and retry counts.</small>`;
       }
       if (!d.open) d.showModal();
     }
@@ -1195,6 +1302,8 @@
         state.role === "viewer" ? "none" : "";
       $('[aria-label="Sync now"]').disabled = state.role === "viewer";
       updateHealth();
+      if (state.company && !$("#filter option[value=Submitted]"))
+        $("#filter").add(new Option("Awaiting approval", "Submitted"));
       const units = [...new Set(Object.values(rows).map((r) => r.currency))];
       if (!units.includes(currency)) currency = units[0];
       const m = analytics[currency] || {
@@ -1204,12 +1313,11 @@
         bands: [0, 0, 0, 0],
         weighted: 0,
       };
-      const pct = m.count ? Math.round((m.review / m.count) * 100) : 0;
       $("#metrics").innerHTML =
         `<div class="card dark"><div class="row"><h3>Total overdue</h3>${units.length > 1 ? `<select aria-label="Currency" onchange="currency=this.value;render()">${units.map((u) => "<option " + (u === currency ? "selected" : "") + ">" + esc(u) + "</option>").join("")}</select>` : "<small>" + esc(currency || "") + "</small>"}</div><div class="big">${currency ? money(m.total) : "—"}</div><small>${m.count} open invoice${m.count === 1 ? "" : "s"} · ${Math.round(m.weighted / (m.total || 1))} days weighted age</small></div>
  <div class="card"><div class="row"><h3>Balance by age</h3><small>Days overdue</small></div><div class="bar">${m.bands.map((v, i) => (v ? `<div style="background:${colors[i]};flex:${v}"></div>` : "")).join("")}</div>
  <div class="legend">${m.bands.map((v, i) => `<div><small><span class="dot" style="background:${colors[i]}"></span>${["1–7", "8–14", "15–30", "31+"][i]}</small><b>${v.toLocaleString("en-US", { maximumFractionDigits: 2 })}</b></div>`).join("")}</div></div>
- <div class="card"><div class="row"><div><h3>Needs review</h3><div class="big">${m.review}</div></div><div class="ring" style="background:conic-gradient(#168975 ${pct}%,#e9eff1 0)"><b>${pct}%</b></div></div><button class="link" onclick="showReview()">View review queue →</button></div>`;
+ <div class="card"><div class="row"><div><h3>Needs review</h3><div class="big">${m.review}</div></div></div><button class="link" onclick="showReview()">View review queue →</button></div>`;
       filterRows();
     }
     function showReview() {
@@ -1226,6 +1334,7 @@
           ([k, r]) =>
             r.currency === currency &&
             (s === "All" ||
+              (s === "Submitted" && r.status === "Draft" && r.submitted) ||
               (s === "Open"
                 ? r.status !== "Closed"
                 : s === "Needs review"
@@ -1233,7 +1342,13 @@
                   : r.status === s)) &&
             [k, r.ref, r.client].some((v) => v.toLowerCase().includes(q)),
         )
-        .sort((a, b) => age(b[1]) - age(a[1]));
+        .sort(([, a], [, b]) =>
+          $("#sort").value === "amount"
+            ? b.amount - a.amount
+            : $("#sort").value === "client"
+              ? a.client.localeCompare(b.client)
+              : age(b) - age(a),
+        );
       if (!visible.some(([k]) => k === id)) id = visible[0]?.[0];
       $("#count").textContent = visible.length + " shown";
       const pending = visible.filter(([, r]) => r.status === "Pending").length;
@@ -1246,13 +1361,7 @@
         visible
           .map(
             ([k, r]) =>
-              `<button data-key="${k}" class="${id === k ? "active" : ""}" aria-pressed="${id === k}"><div class="person"><span class="avatar">${esc(
-                r.client
-                  .split(" ")
-                  .map((w) => w[0])
-                  .join("")
-                  .slice(0, 2),
-              )}</span><div><strong>${esc(r.client)}${edits.has(k) ? " •" : ""}</strong><small>${esc(r.ref)} · ${r.status === "Closed" ? "Off queue" : age(r) + "d overdue"}</small></div></div><div class="right"><strong>${money(r.amount)}</strong><em class="${r.status}">${r.status}</em></div></button>`,
+              `<button data-key="${k}" class="${id === k ? "active" : ""}" aria-pressed="${id === k}"><div class="person"><div><strong>${esc(r.client)}${edits.has(k) ? " •" : ""}</strong><small>${esc(r.ref)} · ${r.status === "Closed" ? "Off queue" : age(r) + "d overdue"}</small></div></div><div class="right"><strong>${money(r.amount)}</strong><em class="${r.status}">${r.status === "Draft" && r.submitted ? "Awaiting approval" : r.status}</em></div></button>`,
           )
           .join("") || '<div class="pad">No matching invoices.</div>';
       detail();
@@ -1304,10 +1413,35 @@
               'button[onclick="act()"],#reply,input[type=date],button[onclick*=schedule]',
             )
             .forEach((el) => (el.disabled = true));
+        if (r.status === "Draft" && !stale) {
+          const note = $("#note"),
+            approve = panel.querySelector("button[onclick*=approve]");
+          note.readOnly = state.role !== "analyst" || !!r.submitted;
+          if (
+            state.role !== "reviewer" ||
+            !r.submitted ||
+            r.submitted === state.actor
+          )
+            approve.remove();
+          else
+            approve.insertAdjacentHTML(
+              "afterend",
+              `<button onclick="act('return')">Return with feedback</button>`,
+            );
+          note.insertAdjacentHTML(
+            "beforebegin",
+            `<p>${r.submitted ? "Awaiting review · submitted by " + esc(r.submitted) : r.feedback ? "Changes requested · " + esc(r.feedback) : "An analyst must submit this draft before review."}</p>`,
+          );
+          if (state.role === "analyst" && !r.submitted)
+            note.insertAdjacentHTML(
+              "afterend",
+              `<button class="primary" onclick="act('submit')">Submit for approval</button>`,
+            );
+        }
         if (state.role !== "reviewer")
           panel
             .querySelectorAll(
-              "button[onclick*=approve],button[onclick*=recall],#note",
+              "button[onclick*=approve],button[onclick*=recall]",
             )
             .forEach((el) => (el.disabled = true));
       }
@@ -1399,6 +1533,16 @@
       const r = state.rows[id],
         d = edits.get(id),
         when = $("#when")?.value;
+      const reason =
+        action === "return"
+          ? prompt(
+              "What should the analyst change? (500 characters maximum)",
+            )?.trim()
+          : undefined;
+      if (action === "return" && (!reason || reason.length > 500))
+        return notify("Enter feedback of 1–500 characters.");
+      if (action === "submit" && !$("#note").value.trim())
+        return notify("Write a reminder first.");
       if (action === "schedule" && (!when || when < state.today))
         return notify("Choose today or a later date.");
       if (action !== "run" && $("#reply").value !== r.reply)
@@ -1417,6 +1561,7 @@
         await request({
           id,
           action,
+          reason,
           version: r.version,
           reply: $("#reply").value,
           note: $("#note")?.value,
@@ -1424,6 +1569,8 @@
         });
         notify(
           {
+            submit: "Submitted for independent review.",
+            return: "Returned to analyst.",
             approve: "Approved locally. No email sent.",
             recall: "Returned to drafts.",
             schedule: "Check scheduled.",
