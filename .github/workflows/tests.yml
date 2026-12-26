@@ -13,3 +13,29 @@ jobs:
           cache: pip
       - run: python -m pip install -r requirements.txt reportlab
       - run: python -m unittest -v
+  care-budget:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: local_ci_only
+          POSTGRES_DB: care_test
+        ports:
+          - 5432:5432
+        options: --health-cmd "pg_isready -U postgres" --health-interval 3s --health-timeout 3s --health-retries 10
+    env:
+      CARE_DATABASE_URL: postgresql+psycopg://postgres:local_ci_only@localhost:5432/care_test
+    defaults:
+      run:
+        working-directory: care
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: care/requirements.txt
+      - run: python -m pip install -r requirements.txt
+      - run: alembic upgrade head && alembic downgrade base && alembic upgrade head
+      - run: python -m pytest -q

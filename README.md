@@ -1,5 +1,7 @@
 # FinanceFlow AI
 
+[Backend case study · Correcting care visits without double charging](care/README.md) · Python 3.12, FastAPI, SQLAlchemy 2, Alembic and PostgreSQL 17
+
 [![Tests](https://github.com/muradali4442/financeflow-ai/actions/workflows/tests.yml/badge.svg)](https://github.com/muradali4442/financeflow-ai/actions/workflows/tests.yml)
 
 An accounts receivable assistant for small teams using Odoo. It checks overdue balances, reads customer replies with a local language model and pauses reminders when a payment or dispute needs investigation.
