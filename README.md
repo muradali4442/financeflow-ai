@@ -67,11 +67,12 @@ The local adapter reads posted, overdue customer invoices across companies throu
 **Gmail.** Enable Gmail API in your Google Cloud project, create a Desktop OAuth client and save its downloaded JSON as local/credentials.json. Use a test mailbox. Run these commands from a second activated terminal, replacing example IDs with the IDs shown in the dashboard.
 
 ```sh
+python manage.py connect
 python manage.py sync
 python manage.py send odoo123
 ```
 
-Sync opens consent on first use and requests Gmail read and send access. It searches the inbox by sender and invoice subject and imports one matching message per case from up to five results. Run sync again to fetch new replies. Attachments are handled separately through dashboard upload. Sending requires a local approval and typed confirmation. The command checks the Odoo snapshot and mailbox again. If interrupted during delivery, verify the Gmail Sent folder before resolving a Sending state manually. Sender matching is a routing hint, never proof of payment.
+Connect verifies access without importing message content or sending mail. The first Gmail command opens consent on first use and requests Gmail read and send access. It searches the inbox by sender and invoice subject and imports one matching message per case from up to five results. Run sync again to fetch new replies. Attachments are handled separately through dashboard upload. Sending requires a local approval and typed confirmation. The command checks the Odoo snapshot and mailbox again. If interrupted during delivery, verify the Gmail Sent folder before resolving a Sending state manually. Sender matching is a routing hint, never proof of payment.
 
 **Reconciliation.** The app proposes exact posted payment or bank statement credits for the same receivable account, partner, company and company currency. Multiple matches require review. Verify the payer, record IDs, invoice and transaction reference in Odoo. The command below can change real records in the configured development database after typed confirmation.
 
@@ -94,3 +95,7 @@ LIVE=1 python -m unittest -v
 The offline suite uses synthetic data and mocked mail delivery. LIVE adds four example replies evaluated by Ollama. These examples do not establish production accuracy. The suite does not commit Odoo changes or send real mail.
 
 This is a single-user development application bound to loopback. SQLite and OAuth files are unencrypted. Keep local/ private. Avoid hosted tracing with sensitive data. Use fictional data for demonstrations. There is no multi-user authentication, automatic bank feed or always-on daemon.
+
+### Disposable Odoo 20 integration test
+
+With the Compose db service running, run `python validate_odoo.py` from the repository root. This optional test creates a fresh randomly named PostgreSQL database, installs Accounting, and posts a synthetic USD 713.42 invoice and matching inbound payment. It checks that cancellation preserves the balance, then approves the match and verifies both residuals, the invoice paid state and the reconciled journal line. It drops the test database on exit. This requires database creation privileges and is separate from the offline CI suite.

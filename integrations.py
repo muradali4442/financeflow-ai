@@ -68,6 +68,7 @@ def gmail():
     from google_auth_oauthlib.flow import InstalledAppFlow
     from googleapiclient.discovery import build
 
+    LOCAL.mkdir(mode=0o700, exist_ok=True)
     path = LOCAL / "token.json"
     scopes = [
         "https://www.googleapis.com/auth/gmail." + s for s in ("readonly", "send")
@@ -80,6 +81,10 @@ def gmail():
     if creds and creds.expired and creds.refresh_token:
         creds.refresh(Request())
     if not creds or not creds.valid:
+        if not (LOCAL / "credentials.json").is_file():
+            raise SystemExit(
+                f"Save a Google Desktop OAuth client JSON to {LOCAL / 'credentials.json'} and retry."
+            )
         creds = InstalledAppFlow.from_client_secrets_file(
             str(LOCAL / "credentials.json"), scopes
         ).run_local_server(port=0)

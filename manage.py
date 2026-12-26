@@ -56,6 +56,7 @@ def deliver(db, api, key):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     sub = parser.add_subparsers(dest="command", required=True)
+    sub.add_parser("connect")
     sub.add_parser("sync")
     sub.add_parser("send").add_argument("case")
     rec = sub.add_parser("reconcile")
@@ -66,6 +67,10 @@ if __name__ == "__main__":
         reconcile(args.invoice_id, args.line_id)
     else:
         api = gmail()
+        if args.command == "connect":
+            api.list(userId="me", maxResults=1, fields="resultSizeEstimate").execute()
+            print("Gmail API connected. No message content imported or sent.")
+            raise SystemExit(0)
         with sqlite3.connect(
             DB.with_name("odoo.db").as_uri() + "?mode=rw", uri=True
         ) as db:

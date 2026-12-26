@@ -5,6 +5,7 @@ import subprocess
 from pathlib import Path
 
 ROOT = Path(__file__).parent
+DATABASE = "odoo_dev"
 
 
 def snapshot():
@@ -42,12 +43,13 @@ def snapshot():
                 "-U",
                 "odoo",
                 "-d",
-                "odoo_dev",
+                DATABASE,
                 "-c",
                 query,
             ],
             cwd=ROOT,
             timeout=30,
+            stdin=subprocess.DEVNULL,
         )
     )
 
@@ -95,7 +97,7 @@ def reconcile(key, line):
             "odoo",
             "shell",
             "-d",
-            "odoo_dev",
+            DATABASE,
             "--no-http",
         ],
         input=code,
