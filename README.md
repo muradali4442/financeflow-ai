@@ -4,7 +4,7 @@
 
 An accounts receivable assistant for small teams using Odoo. It checks overdue balances, reads customer replies with a local language model and pauses reminders when a payment or dispute needs investigation.
 
-![FinanceFlow dashboard with fictional accounts and a matched payment](docs/dashboard.png)
+![FinanceFlow dashboard with fictional accounts and a disputed invoice](docs/dashboard.png)
 
 ## Run the five-invoice demo
 
@@ -21,7 +21,7 @@ ollama pull qwen2.5:1.5b
 python app.py
 ```
 
-Open [the dashboard](http://127.0.0.1:8765) and choose **Analyze pending**. Only the demo ledger is used. Change a reply and click **Analyze invoice** to rerun a case. Switching cases discards unsaved edits. Set FLOW_MODEL to try another Ollama model with structured output support.
+Open [the dashboard](http://127.0.0.1:8765) and choose **Analyze pending**. Only the demo ledger is used. Change a reply and click **Analyze invoice** to rerun a case. Switching cases keeps unsaved edits in this tab until reload. Set FLOW_MODEL to try another Ollama model with structured output support.
 
 | Customer | What to try | Expected outcome |
 |---|---|---|
@@ -30,6 +30,13 @@ Open [the dashboard](http://127.0.0.1:8765) and choose **Analyze pending**. Only
 | Cedar Labs | Returned goods and incorrect total | Route to billing for review |
 | Summit Supply | Promise to pay | Select a check date and let the scheduler revisit the balance |
 | Lumen Design | Receipt reference TX800 | Compare the matched invoice, amount and currency against the demo ledger |
+
+## Review an account
+
+- Pick a currency, search by customer or invoice, or choose **View review queue** to focus on disputes, matches and cases needing manual checks. Summary cards cover all open invoices in the selected currency.
+- **Export CSV** downloads the filtered queue without replies, email addresses or document text. Treat exports as private customer data.
+- Edit a reminder before approval. **Return to drafts** withdraws local approval while the item is still in the outbox. Sending and sent items cannot be recalled here.
+- If a case changes while you edit it, copy any work you need before discarding the outdated version. Batch analysis skips invoices with unsaved edits.
 
 ## How decisions work
 
@@ -62,7 +69,7 @@ The graph routes each case to a constrained action. The model cannot issue SQL, 
 python app.py --odoo
 ```
 
-The local adapter reads posted, overdue customer invoices across companies through SQL. It bypasses Odoo record rules. Use only in an authorized, isolated development database. The Odoo workspace uses local/odoo.db, separate from local/cases.db. Keep the server running for one-minute checks. Refresh the browser to see results. The scheduler rechecks promises and prepares a new draft seven days after a confirmed send if a balance remains. Changed records go to review. It does not send automatically.
+The local adapter reads posted, overdue customer invoices across companies through SQL. It bypasses Odoo record rules. Use only in an authorized, isolated development database. The Odoo workspace uses local/odoo.db, separate from local/cases.db. Keep the server running for one-minute checks. The dashboard polls every 30 seconds when idle and flags failed checks. The scheduler rechecks promises and prepares a new draft seven days after a confirmed send if a balance remains. Changed records go to review. It does not send automatically.
 
 **Gmail.** Enable Gmail API in your Google Cloud project, create a Desktop OAuth client and save its downloaded JSON as local/credentials.json. Use a test mailbox. Run these commands from a second activated terminal, replacing example IDs with the IDs shown in the dashboard.
 
@@ -95,6 +102,10 @@ LIVE=1 python -m unittest -v
 The offline suite uses synthetic data and mocked mail delivery. LIVE adds four example replies evaluated by Ollama. These examples do not establish production accuracy. The suite does not commit Odoo changes or send real mail.
 
 This is a single-user development application bound to loopback. SQLite and OAuth files are unencrypted. Keep local/ private. Avoid hosted tracing with sensitive data. Use fictional data for demonstrations. There is no multi-user authentication, automatic bank feed or always-on daemon.
+
+### Browser regression check
+
+With Chrome installed, run `python -m pip install playwright` and `python validate_ui.py`. The check uses a temporary SQLite database and a separate loopback port. It covers switching cases, editing, local approval, recall, CSV filtering, stale edits and viewport overflow.
 
 ### Disposable Odoo 20 integration test
 

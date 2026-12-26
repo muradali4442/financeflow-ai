@@ -50,3 +50,30 @@ class Flow(unittest.TestCase):
         for r, status in zip(self.rows[1:], ["Review", "Dispute", "Promise", "Match"]):
             with self.subTest(invoice=r["ref"]):
                 self.assertEqual(app.investigate(r)[0], status)
+
+    def test_edit_and_recall(self):
+        app.action(self.db, dict(id="demo101", action="run", version=0, reply=""))
+        app.action(
+            self.db, dict(id="demo101", action="approve", version=1, note="Updated")
+        )
+        app.action(self.db, dict(id="demo101", action="recall", version=2))
+        r = app.read(self.db)["demo101"]
+        self.assertEqual(
+            (r["status"], r["note"], r["version"]), ("Draft", "Updated", 3)
+        )
+        with self.assertRaises(ValueError):
+            app.action(self.db, dict(id="demo101", action="approve", version=1))
+
+    def test_blank_reminder(self):
+        app.action(self.db, dict(id="demo101", action="run", version=0, reply=""))
+        with self.assertRaises(ValueError):
+            app.action(
+                self.db, dict(id="demo101", action="approve", version=1, note="   ")
+            )
+
+    def test_cannot_recall_sent(self):
+        r = self.rows[0]
+        r["status"] = "Sent"
+        app.save(self.db, "demo101", r, "Sent")
+        with self.assertRaises(ValueError):
+            app.action(self.db, dict(id="demo101", action="recall", version=1))

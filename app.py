@@ -5,7 +5,7 @@ import os
 import sqlite3
 import threading
 import urllib.request
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import TypedDict
@@ -197,15 +197,23 @@ def action(db, data):
     r = json.loads(
         db.execute("select body from cases where id=?", (key,)).fetchone()[0]
     )
-    if data["version"] != r["version"] or r["status"] in (
-        "Outbox",
-        "Sent",
-        "Sending",
-        "Closed",
+    recalling = data["action"] == "recall" and r["status"] == "Outbox"
+    if (
+        data["version"] != r["version"]
+        or (r["status"] == "Outbox" and not recalling)
+        or r["status"]
+        in (
+            "Sent",
+            "Sending",
+            "Closed",
+        )
     ):
         raise ValueError("Case changed. Refresh first.")
     r.pop("followup", None)
-    if data["action"] == "pdf":
+    if recalling:
+        r.update(status="Draft")
+        r["trace"].append("Approval withdrawn • returned to drafts")
+    elif data["action"] == "pdf":
         evidence = extract(base64.b64decode(data["file"], validate=True))
         r["document"] = evidence
         r.update(
@@ -214,7 +222,14 @@ def action(db, data):
         )
         r["trace"].append("PDF extracted for review")
     elif data["action"] == "approve" and r["status"] == "Draft":
-        r["status"] = "Outbox"
+        if r.get("document") or r.get("credits"):
+            raise ValueError("Evidence requires review")
+        note = data.get("note", r["note"]).strip()
+        if not note or len(note) > 5000:
+            raise ValueError("Invalid draft")
+        if note != r["note"]:
+            r["trace"].append("Reminder edited by reviewer")
+        r.update(status="Outbox", note=note)
         r["trace"].append("Approved locally • no email sent")
     elif data["action"] == "run":
         r["reply"] = data["reply"][:3000]
@@ -239,9 +254,16 @@ def action(db, data):
 DB = ROOT / "local/cases.db"
 
 
+health = {"checked": None, "failed": False}
+
+
+def checked():
+    health.update(checked=datetime.now().astimezone().isoformat(), failed=False)
+
+
 class Handler(BaseHTTPRequestHandler):
     def respond(self, post=False):
-        if self.headers.get("Host") != "127.0.0.1:8765":
+        if self.headers.get("Host") != f"127.0.0.1:{self.server.server_port}":
             return self.send_error(403)
         if self.path == "/" and not post:
             body = (ROOT / "index.html").read_bytes()
@@ -265,6 +287,8 @@ class Handler(BaseHTTPRequestHandler):
                         dict(
                             rows=rows,
                             model=MODEL,
+                            health=health,
+                            source="demo" if DB.name == "cases.db" else "odoo",
                             today=str(TODAY()),
                             analytics=analytics(rows),
                         )
@@ -357,7 +381,9 @@ def scheduler(live):
         try:
             with lock, sqlite3.connect(DB) as db:
                 tick(db, live)
+            checked()
         except Exception:
+            health["failed"] = True
             logging.exception("Balance refresh failed")
 
 
@@ -374,6 +400,7 @@ if __name__ == "__main__":
             seed(db)
             db.commit()
         tick(db, live)
+    checked()
     server = ThreadingHTTPServer(("127.0.0.1", 8765), Handler)
     threading.Thread(target=scheduler, args=(live,), daemon=True).start()
     server.serve_forever()
