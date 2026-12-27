@@ -8,3 +8,10 @@
 !storage.py
 !access.py
 !integrations.py
+!contracts.py
+!engineering.html
+!evaluations/
+evaluations/*
+!evaluations/rules.json
+!evaluations/qwen.json
+!evaluations/llama.json

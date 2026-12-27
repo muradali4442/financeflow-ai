@@ -34,6 +34,12 @@ def validate():
         assert page.locator("#review button").count() == 0
         page.locator("#run").click()
         page.get_by_text("Retry required", exact=True).wait_for()
+        page.goto("http://127.0.0.1:8790/engineering")
+        page.locator("tbody tr").nth(2).wait_for()
+        page.locator("button").click()
+        page.get_by_text("Manual review required", exact=False).wait_for()
+        page.goto("http://127.0.0.1:8790/docs")
+        page.locator(".opblock").first.wait_for()
         assert not errors, errors
         browser.close()
     print("Playground browser checks passed")

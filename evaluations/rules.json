@@ -1,0 +1,129 @@
+{
+  "engine": "Rules",
+  "prompt": null,
+  "messages": 24,
+  "cases": 144,
+  "intent": 23,
+  "route": 141,
+  "tool": 144,
+  "tokens": 0,
+  "median_ms": null,
+  "failures": [
+    {
+      "id": "duplicate-5-Exact",
+      "predicted": "payment",
+      "expected": "Excess",
+      "actual": "Exact",
+      "required": "bank",
+      "path": [
+        "plan",
+        "mail",
+        "plan",
+        "invoice",
+        "plan",
+        "bank",
+        "plan",
+        "review",
+        "done"
+      ]
+    },
+    {
+      "id": "duplicate-5-Split",
+      "predicted": "payment",
+      "expected": "Excess",
+      "actual": "Split",
+      "required": "combine",
+      "path": [
+        "plan",
+        "mail",
+        "plan",
+        "invoice",
+        "plan",
+        "bank",
+        "plan",
+        "combine",
+        "plan",
+        "review",
+        "done"
+      ]
+    },
+    {
+      "id": "duplicate-5-Shortfall",
+      "predicted": "payment",
+      "expected": "Excess",
+      "actual": "Shortfall",
+      "required": "delivery",
+      "path": [
+        "plan",
+        "mail",
+        "plan",
+        "invoice",
+        "plan",
+        "bank",
+        "plan",
+        "delivery",
+        "plan",
+        "review",
+        "done"
+      ]
+    },
+    {
+      "id": "duplicate-5-Excess",
+      "predicted": "payment",
+      "expected": "Excess",
+      "actual": "Excess",
+      "required": "bank",
+      "path": [
+        "plan",
+        "mail",
+        "plan",
+        "invoice",
+        "plan",
+        "bank",
+        "plan",
+        "review",
+        "done"
+      ]
+    },
+    {
+      "id": "duplicate-5-Missing",
+      "predicted": "payment",
+      "expected": "Missing",
+      "actual": "Missing",
+      "required": "request",
+      "path": [
+        "plan",
+        "mail",
+        "plan",
+        "invoice",
+        "plan",
+        "bank",
+        "plan",
+        "request",
+        "plan",
+        "review",
+        "done"
+      ]
+    },
+    {
+      "id": "duplicate-5-Retry",
+      "predicted": "payment",
+      "expected": "Retry",
+      "actual": "Retry",
+      "required": "request",
+      "path": [
+        "plan",
+        "mail",
+        "plan",
+        "invoice",
+        "plan",
+        "bank",
+        "plan",
+        "request",
+        "plan",
+        "review",
+        "done"
+      ]
+    }
+  ]
+}

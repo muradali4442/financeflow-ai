@@ -1,7 +1,6 @@
 """Small local PostgreSQL stores. Authenticated encrypted dumps, no plaintext staging."""
 
 import argparse
-import os
 import subprocess
 import uuid
 from datetime import datetime, timezone

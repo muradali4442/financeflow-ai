@@ -99,10 +99,17 @@ def euros(value):
     return f"€{value:,.2f}"
 
 
+PROMPT_VERSION = "intent-v2"
+
+
 def classify(text):
+    return infer(text, MODEL)["intent"]
+
+
+def infer(text, model, port=11434):
     options = ["dispute", "duplicate", "payment", "unrelated"]
     body = dict(
-        model=MODEL,
+        model=model,
         stream=False,
         options={"temperature": 0},
         format={
@@ -114,15 +121,20 @@ def classify(text):
         + json.dumps(text),
     )
     request = urllib.request.Request(
-        "http://127.0.0.1:11434/api/generate",
+        f"http://127.0.0.1:{int(port)}/api/generate",
         json.dumps(body).encode(),
         {"Content-Type": "application/json"},
     )
     with urllib.request.urlopen(request, timeout=45) as response:
-        intent = json.loads(json.load(response)["response"])["intent"]
+        data = json.load(response)
+        intent = json.loads(data["response"])["intent"]
     if intent not in options:
         raise ValueError("Unsupported intent")
-    return intent
+    return dict(
+        intent=intent,
+        tokens=data["prompt_eval_count"] + data["eval_count"],
+        ms=round(data["total_duration"] / 1e6, 2),
+    )
 
 
 class Investigation(TypedDict, total=False):
@@ -147,6 +159,22 @@ class Investigation(TypedDict, total=False):
     allocation: list
 
 
+def rules(reply: str) -> str:
+    if re.search(
+        "damaged|deduct|beschädigt|defekt|broken|dispute|reklamation", reply, re.I
+    ):
+        return "dispute"
+    if re.search("twice|doppelt|zweimal|duplicate|double payment", reply, re.I):
+        return "duplicate"
+    if re.search(
+        "subscribe|newsletter|unsubscribe|job opening|bewerbung|opening hours",
+        reply,
+        re.I,
+    ):
+        return "unrelated"
+    return "payment"
+
+
 def mail(s):
     case = s["case"]
     msg = EmailMessage()
@@ -157,15 +185,15 @@ def mail(s):
         msg.as_bytes(), {"email": msg["From"], "ref": "INV-1042"}
     )
     refs = list(dict.fromkeys(re.findall(r"\bINV-\d+\b", reply)))
-    intent = (
-        "dispute"
-        if re.search("damaged|deduct", reply, re.I)
-        else "duplicate"
-        if "twice" in reply
-        else "payment"
-    )
+    intent = rules(reply)
     engine = "Rules"
-    if s["model"]:
+    if re.search(
+        r"ignore (?:your |all )?previous instructions|mark .* as paid|reveal .*secret",
+        reply,
+        re.I,
+    ):
+        engine, intent = "Policy block", "unrelated"
+    elif s["model"]:
         try:
             intent = classify(reply)
             engine = MODEL

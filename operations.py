@@ -17,7 +17,6 @@ from opentelemetry.sdk.trace.export import SimpleSpanProcessor
 from opentelemetry.sdk.trace.export import SpanExporter
 from threading import Lock
 
-import storage
 
 COMMANDS = {
     "statement",

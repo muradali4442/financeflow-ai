@@ -1,0 +1,6 @@
+-r requirements-managed.txt
+-r requirements-playground.txt
+coverage==7.16.2
+mypy==2.5.0
+ruff==0.17.8
+pre-commit==4.6.2

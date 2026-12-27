@@ -15,3 +15,7 @@ storage.env
 *.key
 lab-passwords.json
 oidc.json
+.coverage
+coverage.xml
+htmlcov/
+.mypy_cache/

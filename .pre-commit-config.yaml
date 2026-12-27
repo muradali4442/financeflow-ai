@@ -1,0 +1,9 @@
+repos:
+  - repo: local
+    hooks:
+      - id: quality
+        name: Ruff and typed HTTP contracts
+        language: system
+        entry: make check
+        pass_filenames: false
+        types: [python]

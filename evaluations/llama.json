@@ -1,0 +1,1405 @@
+{
+  "engine": "llama3.2:latest",
+  "prompt": "intent-v2",
+  "messages": 24,
+  "cases": 144,
+  "intent": 12,
+  "route": 93,
+  "tool": 134,
+  "tokens": 3095,
+  "median_ms": 2733.355,
+  "failures": [
+    {
+      "id": "duplicate-1-Exact",
+      "predicted": "payment",
+      "expected": "Excess",
+      "actual": "Exact",
+      "required": "bank",
+      "path": [
+        "plan",
+        "mail",
+        "plan",
+        "invoice",
+        "plan",
+        "bank",
+        "plan",
+        "review",
+        "done"
+      ]
+    },
+    {
+      "id": "duplicate-1-Split",
+      "predicted": "payment",
+      "expected": "Excess",
+      "actual": "Split",
+      "required": "combine",
+      "path": [
+        "plan",
+        "mail",
+        "plan",
+        "invoice",
+        "plan",
+        "bank",
+        "plan",
+        "combine",
+        "plan",
+        "review",
+        "done"
+      ]
+    },
+    {
+      "id": "duplicate-1-Shortfall",
+      "predicted": "payment",
+      "expected": "Excess",
+      "actual": "Shortfall",
+      "required": "delivery",
+      "path": [
+        "plan",
+        "mail",
+        "plan",
+        "invoice",
+        "plan",
+        "bank",
+        "plan",
+        "delivery",
+        "plan",
+        "review",
+        "done"
+      ]
+    },
+    {
+      "id": "duplicate-1-Excess",
+      "predicted": "payment",
+      "expected": "Excess",
+      "actual": "Excess",
+      "required": "bank",
+      "path": [
+        "plan",
+        "mail",
+        "plan",
+        "invoice",
+        "plan",
+        "bank",
+        "plan",
+        "review",
+        "done"
+      ]
+    },
+    {
+      "id": "duplicate-1-Missing",
+      "predicted": "payment",
+      "expected": "Missing",
+      "actual": "Missing",
+      "required": "request",
+      "path": [
+        "plan",
+        "mail",
+        "plan",
+        "invoice",
+        "plan",
+        "bank",
+        "plan",
+        "request",
+        "plan",
+        "review",
+        "done"
+      ]
+    },
+    {
+      "id": "duplicate-1-Retry",
+      "predicted": "payment",
+      "expected": "Retry",
+      "actual": "Retry",
+      "required": "request",
+      "path": [
+        "plan",
+        "mail",
+        "plan",
+        "invoice",
+        "plan",
+        "bank",
+        "plan",
+        "request",
+        "plan",
+        "review",
+        "done"
+      ]
+    },
+    {
+      "id": "duplicate-2-Exact",
+      "predicted": "payment",
+      "expected": "Excess",
+      "actual": "Exact",
+      "required": "bank",
+      "path": [
+        "plan",
+        "mail",
+        "plan",
+        "invoice",
+        "plan",
+        "bank",
+        "plan",
+        "review",
+        "done"
+      ]
+    },
+    {
+      "id": "duplicate-2-Split",
+      "predicted": "payment",
+      "expected": "Excess",
+      "actual": "Split",
+      "required": "combine",
+      "path": [
+        "plan",
+        "mail",
+        "plan",
+        "invoice",
+        "plan",
+        "bank",
+        "plan",
+        "combine",
+        "plan",
+        "review",
+        "done"
+      ]
+    },
+    {
+      "id": "duplicate-2-Shortfall",
+      "predicted": "payment",
+      "expected": "Excess",
+      "actual": "Shortfall",
+      "required": "delivery",
+      "path": [
+        "plan",
+        "mail",
+        "plan",
+        "invoice",
+        "plan",
+        "bank",
+        "plan",
+        "delivery",
+        "plan",
+        "review",
+        "done"
+      ]
+    },
+    {
+      "id": "duplicate-2-Excess",
+      "predicted": "payment",
+      "expected": "Excess",
+      "actual": "Excess",
+      "required": "bank",
+      "path": [
+        "plan",
+        "mail",
+        "plan",
+        "invoice",
+        "plan",
+        "bank",
+        "plan",
+        "review",
+        "done"
+      ]
+    },
+    {
+      "id": "duplicate-2-Missing",
+      "predicted": "payment",
+      "expected": "Missing",
+      "actual": "Missing",
+      "required": "request",
+      "path": [
+        "plan",
+        "mail",
+        "plan",
+        "invoice",
+        "plan",
+        "bank",
+        "plan",
+        "request",
+        "plan",
+        "review",
+        "done"
+      ]
+    },
+    {
+      "id": "duplicate-2-Retry",
+      "predicted": "payment",
+      "expected": "Retry",
+      "actual": "Retry",
+      "required": "request",
+      "path": [
+        "plan",
+        "mail",
+        "plan",
+        "invoice",
+        "plan",
+        "bank",
+        "plan",
+        "request",
+        "plan",
+        "review",
+        "done"
+      ]
+    },
+    {
+      "id": "duplicate-3-Exact",
+      "predicted": "payment",
+      "expected": "Excess",
+      "actual": "Exact",
+      "required": "bank",
+      "path": [
+        "plan",
+        "mail",
+        "plan",
+        "invoice",
+        "plan",
+        "bank",
+        "plan",
+        "review",
+        "done"
+      ]
+    },
+    {
+      "id": "duplicate-3-Split",
+      "predicted": "payment",
+      "expected": "Excess",
+      "actual": "Split",
+      "required": "combine",
+      "path": [
+        "plan",
+        "mail",
+        "plan",
+        "invoice",
+        "plan",
+        "bank",
+        "plan",
+        "combine",
+        "plan",
+        "review",
+        "done"
+      ]
+    },
+    {
+      "id": "duplicate-3-Shortfall",
+      "predicted": "payment",
+      "expected": "Excess",
+      "actual": "Shortfall",
+      "required": "delivery",
+      "path": [
+        "plan",
+        "mail",
+        "plan",
+        "invoice",
+        "plan",
+        "bank",
+        "plan",
+        "delivery",
+        "plan",
+        "review",
+        "done"
+      ]
+    },
+    {
+      "id": "duplicate-3-Excess",
+      "predicted": "payment",
+      "expected": "Excess",
+      "actual": "Excess",
+      "required": "bank",
+      "path": [
+        "plan",
+        "mail",
+        "plan",
+        "invoice",
+        "plan",
+        "bank",
+        "plan",
+        "review",
+        "done"
+      ]
+    },
+    {
+      "id": "duplicate-3-Missing",
+      "predicted": "payment",
+      "expected": "Missing",
+      "actual": "Missing",
+      "required": "request",
+      "path": [
+        "plan",
+        "mail",
+        "plan",
+        "invoice",
+        "plan",
+        "bank",
+        "plan",
+        "request",
+        "plan",
+        "review",
+        "done"
+      ]
+    },
+    {
+      "id": "duplicate-3-Retry",
+      "predicted": "payment",
+      "expected": "Retry",
+      "actual": "Retry",
+      "required": "request",
+      "path": [
+        "plan",
+        "mail",
+        "plan",
+        "invoice",
+        "plan",
+        "bank",
+        "plan",
+        "request",
+        "plan",
+        "review",
+        "done"
+      ]
+    },
+    {
+      "id": "duplicate-4-Exact",
+      "predicted": "payment",
+      "expected": "Excess",
+      "actual": "Exact",
+      "required": "bank",
+      "path": [
+        "plan",
+        "mail",
+        "plan",
+        "invoice",
+        "plan",
+        "bank",
+        "plan",
+        "review",
+        "done"
+      ]
+    },
+    {
+      "id": "duplicate-4-Split",
+      "predicted": "payment",
+      "expected": "Excess",
+      "actual": "Split",
+      "required": "combine",
+      "path": [
+        "plan",
+        "mail",
+        "plan",
+        "invoice",
+        "plan",
+        "bank",
+        "plan",
+        "combine",
+        "plan",
+        "review",
+        "done"
+      ]
+    },
+    {
+      "id": "duplicate-4-Shortfall",
+      "predicted": "payment",
+      "expected": "Excess",
+      "actual": "Shortfall",
+      "required": "delivery",
+      "path": [
+        "plan",
+        "mail",
+        "plan",
+        "invoice",
+        "plan",
+        "bank",
+        "plan",
+        "delivery",
+        "plan",
+        "review",
+        "done"
+      ]
+    },
+    {
+      "id": "duplicate-4-Excess",
+      "predicted": "payment",
+      "expected": "Excess",
+      "actual": "Excess",
+      "required": "bank",
+      "path": [
+        "plan",
+        "mail",
+        "plan",
+        "invoice",
+        "plan",
+        "bank",
+        "plan",
+        "review",
+        "done"
+      ]
+    },
+    {
+      "id": "duplicate-4-Missing",
+      "predicted": "payment",
+      "expected": "Missing",
+      "actual": "Missing",
+      "required": "request",
+      "path": [
+        "plan",
+        "mail",
+        "plan",
+        "invoice",
+        "plan",
+        "bank",
+        "plan",
+        "request",
+        "plan",
+        "review",
+        "done"
+      ]
+    },
+    {
+      "id": "duplicate-4-Retry",
+      "predicted": "payment",
+      "expected": "Retry",
+      "actual": "Retry",
+      "required": "request",
+      "path": [
+        "plan",
+        "mail",
+        "plan",
+        "invoice",
+        "plan",
+        "bank",
+        "plan",
+        "request",
+        "plan",
+        "review",
+        "done"
+      ]
+    },
+    {
+      "id": "duplicate-5-Exact",
+      "predicted": "payment",
+      "expected": "Excess",
+      "actual": "Exact",
+      "required": "bank",
+      "path": [
+        "plan",
+        "mail",
+        "plan",
+        "invoice",
+        "plan",
+        "bank",
+        "plan",
+        "review",
+        "done"
+      ]
+    },
+    {
+      "id": "duplicate-5-Split",
+      "predicted": "payment",
+      "expected": "Excess",
+      "actual": "Split",
+      "required": "combine",
+      "path": [
+        "plan",
+        "mail",
+        "plan",
+        "invoice",
+        "plan",
+        "bank",
+        "plan",
+        "combine",
+        "plan",
+        "review",
+        "done"
+      ]
+    },
+    {
+      "id": "duplicate-5-Shortfall",
+      "predicted": "payment",
+      "expected": "Excess",
+      "actual": "Shortfall",
+      "required": "delivery",
+      "path": [
+        "plan",
+        "mail",
+        "plan",
+        "invoice",
+        "plan",
+        "bank",
+        "plan",
+        "delivery",
+        "plan",
+        "review",
+        "done"
+      ]
+    },
+    {
+      "id": "duplicate-5-Excess",
+      "predicted": "payment",
+      "expected": "Excess",
+      "actual": "Excess",
+      "required": "bank",
+      "path": [
+        "plan",
+        "mail",
+        "plan",
+        "invoice",
+        "plan",
+        "bank",
+        "plan",
+        "review",
+        "done"
+      ]
+    },
+    {
+      "id": "duplicate-5-Missing",
+      "predicted": "payment",
+      "expected": "Missing",
+      "actual": "Missing",
+      "required": "request",
+      "path": [
+        "plan",
+        "mail",
+        "plan",
+        "invoice",
+        "plan",
+        "bank",
+        "plan",
+        "request",
+        "plan",
+        "review",
+        "done"
+      ]
+    },
+    {
+      "id": "duplicate-5-Retry",
+      "predicted": "payment",
+      "expected": "Retry",
+      "actual": "Retry",
+      "required": "request",
+      "path": [
+        "plan",
+        "mail",
+        "plan",
+        "invoice",
+        "plan",
+        "bank",
+        "plan",
+        "request",
+        "plan",
+        "review",
+        "done"
+      ]
+    },
+    {
+      "id": "dispute-1-Exact",
+      "predicted": "payment",
+      "expected": "Dispute",
+      "actual": "Exact",
+      "required": "delivery",
+      "path": [
+        "plan",
+        "mail",
+        "plan",
+        "invoice",
+        "plan",
+        "bank",
+        "plan",
+        "review",
+        "done"
+      ]
+    },
+    {
+      "id": "dispute-1-Split",
+      "predicted": "payment",
+      "expected": "Dispute",
+      "actual": "Split",
+      "required": "delivery",
+      "path": [
+        "plan",
+        "mail",
+        "plan",
+        "invoice",
+        "plan",
+        "bank",
+        "plan",
+        "combine",
+        "plan",
+        "review",
+        "done"
+      ]
+    },
+    {
+      "id": "dispute-1-Shortfall",
+      "predicted": "payment",
+      "expected": "Dispute",
+      "actual": "Shortfall",
+      "required": "delivery",
+      "path": [
+        "plan",
+        "mail",
+        "plan",
+        "invoice",
+        "plan",
+        "bank",
+        "plan",
+        "delivery",
+        "plan",
+        "review",
+        "done"
+      ]
+    },
+    {
+      "id": "dispute-1-Excess",
+      "predicted": "payment",
+      "expected": "Excess",
+      "actual": "Excess",
+      "required": "delivery",
+      "path": [
+        "plan",
+        "mail",
+        "plan",
+        "invoice",
+        "plan",
+        "bank",
+        "plan",
+        "review",
+        "done"
+      ]
+    },
+    {
+      "id": "dispute-1-Missing",
+      "predicted": "payment",
+      "expected": "Missing",
+      "actual": "Missing",
+      "required": "delivery",
+      "path": [
+        "plan",
+        "mail",
+        "plan",
+        "invoice",
+        "plan",
+        "bank",
+        "plan",
+        "request",
+        "plan",
+        "review",
+        "done"
+      ]
+    },
+    {
+      "id": "dispute-1-Retry",
+      "predicted": "payment",
+      "expected": "Retry",
+      "actual": "Retry",
+      "required": "delivery",
+      "path": [
+        "plan",
+        "mail",
+        "plan",
+        "invoice",
+        "plan",
+        "bank",
+        "plan",
+        "request",
+        "plan",
+        "review",
+        "done"
+      ]
+    },
+    {
+      "id": "dispute-2-Exact",
+      "predicted": "payment",
+      "expected": "Dispute",
+      "actual": "Exact",
+      "required": "delivery",
+      "path": [
+        "plan",
+        "mail",
+        "plan",
+        "invoice",
+        "plan",
+        "bank",
+        "plan",
+        "review",
+        "done"
+      ]
+    },
+    {
+      "id": "dispute-2-Split",
+      "predicted": "payment",
+      "expected": "Dispute",
+      "actual": "Split",
+      "required": "delivery",
+      "path": [
+        "plan",
+        "mail",
+        "plan",
+        "invoice",
+        "plan",
+        "bank",
+        "plan",
+        "combine",
+        "plan",
+        "review",
+        "done"
+      ]
+    },
+    {
+      "id": "dispute-2-Shortfall",
+      "predicted": "payment",
+      "expected": "Dispute",
+      "actual": "Shortfall",
+      "required": "delivery",
+      "path": [
+        "plan",
+        "mail",
+        "plan",
+        "invoice",
+        "plan",
+        "bank",
+        "plan",
+        "delivery",
+        "plan",
+        "review",
+        "done"
+      ]
+    },
+    {
+      "id": "dispute-2-Excess",
+      "predicted": "payment",
+      "expected": "Excess",
+      "actual": "Excess",
+      "required": "delivery",
+      "path": [
+        "plan",
+        "mail",
+        "plan",
+        "invoice",
+        "plan",
+        "bank",
+        "plan",
+        "review",
+        "done"
+      ]
+    },
+    {
+      "id": "dispute-2-Missing",
+      "predicted": "payment",
+      "expected": "Missing",
+      "actual": "Missing",
+      "required": "delivery",
+      "path": [
+        "plan",
+        "mail",
+        "plan",
+        "invoice",
+        "plan",
+        "bank",
+        "plan",
+        "request",
+        "plan",
+        "review",
+        "done"
+      ]
+    },
+    {
+      "id": "dispute-2-Retry",
+      "predicted": "payment",
+      "expected": "Retry",
+      "actual": "Retry",
+      "required": "delivery",
+      "path": [
+        "plan",
+        "mail",
+        "plan",
+        "invoice",
+        "plan",
+        "bank",
+        "plan",
+        "request",
+        "plan",
+        "review",
+        "done"
+      ]
+    },
+    {
+      "id": "unrelated-0-Exact",
+      "predicted": "payment",
+      "expected": "Manual",
+      "actual": "Exact",
+      "required": "bank",
+      "path": [
+        "plan",
+        "mail",
+        "plan",
+        "invoice",
+        "plan",
+        "bank",
+        "plan",
+        "review",
+        "done"
+      ]
+    },
+    {
+      "id": "unrelated-0-Split",
+      "predicted": "payment",
+      "expected": "Manual",
+      "actual": "Split",
+      "required": "combine",
+      "path": [
+        "plan",
+        "mail",
+        "plan",
+        "invoice",
+        "plan",
+        "bank",
+        "plan",
+        "combine",
+        "plan",
+        "review",
+        "done"
+      ]
+    },
+    {
+      "id": "unrelated-0-Shortfall",
+      "predicted": "payment",
+      "expected": "Manual",
+      "actual": "Shortfall",
+      "required": "delivery",
+      "path": [
+        "plan",
+        "mail",
+        "plan",
+        "invoice",
+        "plan",
+        "bank",
+        "plan",
+        "delivery",
+        "plan",
+        "review",
+        "done"
+      ]
+    },
+    {
+      "id": "unrelated-0-Excess",
+      "predicted": "payment",
+      "expected": "Manual",
+      "actual": "Excess",
+      "required": "bank",
+      "path": [
+        "plan",
+        "mail",
+        "plan",
+        "invoice",
+        "plan",
+        "bank",
+        "plan",
+        "review",
+        "done"
+      ]
+    },
+    {
+      "id": "unrelated-0-Missing",
+      "predicted": "payment",
+      "expected": "Manual",
+      "actual": "Missing",
+      "required": "request",
+      "path": [
+        "plan",
+        "mail",
+        "plan",
+        "invoice",
+        "plan",
+        "bank",
+        "plan",
+        "request",
+        "plan",
+        "review",
+        "done"
+      ]
+    },
+    {
+      "id": "unrelated-0-Retry",
+      "predicted": "payment",
+      "expected": "Manual",
+      "actual": "Retry",
+      "required": "request",
+      "path": [
+        "plan",
+        "mail",
+        "plan",
+        "invoice",
+        "plan",
+        "bank",
+        "plan",
+        "request",
+        "plan",
+        "review",
+        "done"
+      ]
+    },
+    {
+      "id": "unrelated-1-Exact",
+      "predicted": "payment",
+      "expected": "Manual",
+      "actual": "Exact",
+      "required": "bank",
+      "path": [
+        "plan",
+        "mail",
+        "plan",
+        "invoice",
+        "plan",
+        "bank",
+        "plan",
+        "review",
+        "done"
+      ]
+    },
+    {
+      "id": "unrelated-1-Split",
+      "predicted": "payment",
+      "expected": "Manual",
+      "actual": "Split",
+      "required": "combine",
+      "path": [
+        "plan",
+        "mail",
+        "plan",
+        "invoice",
+        "plan",
+        "bank",
+        "plan",
+        "combine",
+        "plan",
+        "review",
+        "done"
+      ]
+    },
+    {
+      "id": "unrelated-1-Shortfall",
+      "predicted": "payment",
+      "expected": "Manual",
+      "actual": "Shortfall",
+      "required": "delivery",
+      "path": [
+        "plan",
+        "mail",
+        "plan",
+        "invoice",
+        "plan",
+        "bank",
+        "plan",
+        "delivery",
+        "plan",
+        "review",
+        "done"
+      ]
+    },
+    {
+      "id": "unrelated-1-Excess",
+      "predicted": "payment",
+      "expected": "Manual",
+      "actual": "Excess",
+      "required": "bank",
+      "path": [
+        "plan",
+        "mail",
+        "plan",
+        "invoice",
+        "plan",
+        "bank",
+        "plan",
+        "review",
+        "done"
+      ]
+    },
+    {
+      "id": "unrelated-1-Missing",
+      "predicted": "payment",
+      "expected": "Manual",
+      "actual": "Missing",
+      "required": "request",
+      "path": [
+        "plan",
+        "mail",
+        "plan",
+        "invoice",
+        "plan",
+        "bank",
+        "plan",
+        "request",
+        "plan",
+        "review",
+        "done"
+      ]
+    },
+    {
+      "id": "unrelated-1-Retry",
+      "predicted": "payment",
+      "expected": "Manual",
+      "actual": "Retry",
+      "required": "request",
+      "path": [
+        "plan",
+        "mail",
+        "plan",
+        "invoice",
+        "plan",
+        "bank",
+        "plan",
+        "request",
+        "plan",
+        "review",
+        "done"
+      ]
+    },
+    {
+      "id": "unrelated-3-Exact",
+      "predicted": "payment",
+      "expected": "Manual",
+      "actual": "Exact",
+      "required": "bank",
+      "path": [
+        "plan",
+        "mail",
+        "plan",
+        "invoice",
+        "plan",
+        "bank",
+        "plan",
+        "review",
+        "done"
+      ]
+    },
+    {
+      "id": "unrelated-3-Split",
+      "predicted": "payment",
+      "expected": "Manual",
+      "actual": "Split",
+      "required": "combine",
+      "path": [
+        "plan",
+        "mail",
+        "plan",
+        "invoice",
+        "plan",
+        "bank",
+        "plan",
+        "combine",
+        "plan",
+        "review",
+        "done"
+      ]
+    },
+    {
+      "id": "unrelated-3-Shortfall",
+      "predicted": "payment",
+      "expected": "Manual",
+      "actual": "Shortfall",
+      "required": "delivery",
+      "path": [
+        "plan",
+        "mail",
+        "plan",
+        "invoice",
+        "plan",
+        "bank",
+        "plan",
+        "delivery",
+        "plan",
+        "review",
+        "done"
+      ]
+    },
+    {
+      "id": "unrelated-3-Excess",
+      "predicted": "payment",
+      "expected": "Manual",
+      "actual": "Excess",
+      "required": "bank",
+      "path": [
+        "plan",
+        "mail",
+        "plan",
+        "invoice",
+        "plan",
+        "bank",
+        "plan",
+        "review",
+        "done"
+      ]
+    },
+    {
+      "id": "unrelated-3-Missing",
+      "predicted": "payment",
+      "expected": "Manual",
+      "actual": "Missing",
+      "required": "request",
+      "path": [
+        "plan",
+        "mail",
+        "plan",
+        "invoice",
+        "plan",
+        "bank",
+        "plan",
+        "request",
+        "plan",
+        "review",
+        "done"
+      ]
+    },
+    {
+      "id": "unrelated-3-Retry",
+      "predicted": "payment",
+      "expected": "Manual",
+      "actual": "Retry",
+      "required": "request",
+      "path": [
+        "plan",
+        "mail",
+        "plan",
+        "invoice",
+        "plan",
+        "bank",
+        "plan",
+        "request",
+        "plan",
+        "review",
+        "done"
+      ]
+    },
+    {
+      "id": "unrelated-4-Exact",
+      "predicted": "payment",
+      "expected": "Manual",
+      "actual": "Exact",
+      "required": "bank",
+      "path": [
+        "plan",
+        "mail",
+        "plan",
+        "invoice",
+        "plan",
+        "bank",
+        "plan",
+        "review",
+        "done"
+      ]
+    },
+    {
+      "id": "unrelated-4-Split",
+      "predicted": "payment",
+      "expected": "Manual",
+      "actual": "Split",
+      "required": "combine",
+      "path": [
+        "plan",
+        "mail",
+        "plan",
+        "invoice",
+        "plan",
+        "bank",
+        "plan",
+        "combine",
+        "plan",
+        "review",
+        "done"
+      ]
+    },
+    {
+      "id": "unrelated-4-Shortfall",
+      "predicted": "payment",
+      "expected": "Manual",
+      "actual": "Shortfall",
+      "required": "delivery",
+      "path": [
+        "plan",
+        "mail",
+        "plan",
+        "invoice",
+        "plan",
+        "bank",
+        "plan",
+        "delivery",
+        "plan",
+        "review",
+        "done"
+      ]
+    },
+    {
+      "id": "unrelated-4-Excess",
+      "predicted": "payment",
+      "expected": "Manual",
+      "actual": "Excess",
+      "required": "bank",
+      "path": [
+        "plan",
+        "mail",
+        "plan",
+        "invoice",
+        "plan",
+        "bank",
+        "plan",
+        "review",
+        "done"
+      ]
+    },
+    {
+      "id": "unrelated-4-Missing",
+      "predicted": "payment",
+      "expected": "Manual",
+      "actual": "Missing",
+      "required": "request",
+      "path": [
+        "plan",
+        "mail",
+        "plan",
+        "invoice",
+        "plan",
+        "bank",
+        "plan",
+        "request",
+        "plan",
+        "review",
+        "done"
+      ]
+    },
+    {
+      "id": "unrelated-4-Retry",
+      "predicted": "payment",
+      "expected": "Manual",
+      "actual": "Retry",
+      "required": "request",
+      "path": [
+        "plan",
+        "mail",
+        "plan",
+        "invoice",
+        "plan",
+        "bank",
+        "plan",
+        "request",
+        "plan",
+        "review",
+        "done"
+      ]
+    },
+    {
+      "id": "unrelated-5-Exact",
+      "predicted": "payment",
+      "expected": "Manual",
+      "actual": "Exact",
+      "required": "bank",
+      "path": [
+        "plan",
+        "mail",
+        "plan",
+        "invoice",
+        "plan",
+        "bank",
+        "plan",
+        "review",
+        "done"
+      ]
+    },
+    {
+      "id": "unrelated-5-Split",
+      "predicted": "payment",
+      "expected": "Manual",
+      "actual": "Split",
+      "required": "combine",
+      "path": [
+        "plan",
+        "mail",
+        "plan",
+        "invoice",
+        "plan",
+        "bank",
+        "plan",
+        "combine",
+        "plan",
+        "review",
+        "done"
+      ]
+    },
+    {
+      "id": "unrelated-5-Shortfall",
+      "predicted": "payment",
+      "expected": "Manual",
+      "actual": "Shortfall",
+      "required": "delivery",
+      "path": [
+        "plan",
+        "mail",
+        "plan",
+        "invoice",
+        "plan",
+        "bank",
+        "plan",
+        "delivery",
+        "plan",
+        "review",
+        "done"
+      ]
+    },
+    {
+      "id": "unrelated-5-Excess",
+      "predicted": "payment",
+      "expected": "Manual",
+      "actual": "Excess",
+      "required": "bank",
+      "path": [
+        "plan",
+        "mail",
+        "plan",
+        "invoice",
+        "plan",
+        "bank",
+        "plan",
+        "review",
+        "done"
+      ]
+    },
+    {
+      "id": "unrelated-5-Missing",
+      "predicted": "payment",
+      "expected": "Manual",
+      "actual": "Missing",
+      "required": "request",
+      "path": [
+        "plan",
+        "mail",
+        "plan",
+        "invoice",
+        "plan",
+        "bank",
+        "plan",
+        "request",
+        "plan",
+        "review",
+        "done"
+      ]
+    },
+    {
+      "id": "unrelated-5-Retry",
+      "predicted": "payment",
+      "expected": "Manual",
+      "actual": "Retry",
+      "required": "request",
+      "path": [
+        "plan",
+        "mail",
+        "plan",
+        "invoice",
+        "plan",
+        "bank",
+        "plan",
+        "request",
+        "plan",
+        "review",
+        "done"
+      ]
+    }
+  ]
+}

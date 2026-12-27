@@ -1,0 +1,144 @@
+{
+  "title": "FinanceFlow \u00b7 Investigation desk",
+  "uid": "financeflow",
+  "schemaVersion": 39,
+  "refresh": "5s",
+  "time": {
+    "from": "now-5m",
+    "to": "now"
+  },
+  "panels": [
+    {
+      "id": 1,
+      "title": "Investigations",
+      "type": "stat",
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 6,
+        "h": 6
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "localprom"
+      },
+      "targets": [
+        {
+          "expr": "sum(financeflow_runs_total) or vector(0)",
+          "refId": "A",
+          "legendFormat": "Investigations"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "title": "Instruction blocks",
+      "type": "stat",
+      "gridPos": {
+        "x": 6,
+        "y": 0,
+        "w": 6,
+        "h": 6
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "localprom"
+      },
+      "targets": [
+        {
+          "expr": "financeflow_blocks_total",
+          "refId": "A",
+          "legendFormat": "Instruction blocks"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "title": "Stream failures",
+      "type": "stat",
+      "gridPos": {
+        "x": 12,
+        "y": 0,
+        "w": 6,
+        "h": 6
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "localprom"
+      },
+      "targets": [
+        {
+          "expr": "financeflow_errors_total",
+          "refId": "A",
+          "legendFormat": "Stream failures"
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "title": "Bank retries",
+      "type": "stat",
+      "gridPos": {
+        "x": 18,
+        "y": 0,
+        "w": 6,
+        "h": 6
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "localprom"
+      },
+      "targets": [
+        {
+          "expr": "financeflow_runs_total{result=\"Retry\"} or vector(0)",
+          "refId": "A",
+          "legendFormat": "Bank retries"
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "title": "Completed by outcome",
+      "type": "timeseries",
+      "gridPos": {
+        "x": 0,
+        "y": 6,
+        "w": 12,
+        "h": 13
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "localprom"
+      },
+      "targets": [
+        {
+          "expr": "financeflow_runs_total",
+          "refId": "A",
+          "legendFormat": "{{result}}"
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "title": "Mean node time \u00b7 ms",
+      "type": "timeseries",
+      "gridPos": {
+        "x": 12,
+        "y": 6,
+        "w": 12,
+        "h": 13
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "localprom"
+      },
+      "targets": [
+        {
+          "expr": "1000 * financeflow_step_seconds_sum / financeflow_step_seconds_count",
+          "refId": "A",
+          "legendFormat": "{{tool}}"
+        }
+      ]
+    }
+  ]
+}
