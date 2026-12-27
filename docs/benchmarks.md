@@ -1,5 +1,21 @@
 # Evaluation report
 
+## Bilingual replay suite
+
+| Engine | Intent / 24 | Decision / 144 | Required tool / 144 | Median inference | Total tokens |
+|---|---:|---:|---:|---:|---:|
+| [Rules](../evaluations/rules.json) | 23 | 141 | 144 | — | 0 |
+| [Qwen 2.5 1.5B](../evaluations/qwen.json) | 18 | 129 | 134 | 1,435 ms | 3,289 |
+| [Llama 3.2 latest](../evaluations/llama.json) | 12 | 93 | 134 | 2,733 ms | 3,095 |
+
+[The suite](../evaluations/run.py) crosses 24 original English and German messages with six statement conditions on one €4,500 invoice. Each message is classified once per engine. The graph replays its label with an exact amount, a split, one cent short, one cent over, no entries and an outage. A tool check measures presence of a required step. An incorrect intent can still produce a correct decision. Reports include every mismatch, including those with a correct final route.
+
+The rules were developed alongside these examples. This small, correlated development set cannot establish a general model ranking, real-world accuracy or hours saved. Local Ollama durations include loading when applicable. Counts include prompt and response tokens once per message. No hosted inference was used. Electricity and hardware costs were not measured.
+
+Run `python -m evaluations.run` for the offline baseline. With both Ollama tags available locally, `python -m evaluations.run --models` also replaces both model snapshots. The prompt version is `intent-v2` in [investigation.py](../investigation.py). Model tags can change. Review diffs before committing.
+
+## Original five-case study
+
 The test set contains five unique fictional emails and ten variations of their financial evidence. The two paths use the same graph. A passing workflow must select the expected outcome, invoke a required tool and finish at the review gate. Model-mode passes also require a successful model call. Intent accuracy is scored independently on the five distinct messages.
 
 | Recorded run | Correct intents | Workflow checks | Runs with a replan | Median elapsed | Slowest |

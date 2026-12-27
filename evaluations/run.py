@@ -5,6 +5,7 @@ import json
 import statistics
 from pathlib import Path
 from unittest.mock import patch
+
 import investigation as lab
 
 MESSAGES = {

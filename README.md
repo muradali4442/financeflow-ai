@@ -1,6 +1,9 @@
 # FinanceFlow AI
 
 [![Tests](https://github.com/muradali4442/financeflow-ai/actions/workflows/tests.yml/badge.svg)](https://github.com/muradali4442/financeflow-ai/actions/workflows/tests.yml)
+[![Security](https://github.com/muradali4442/financeflow-ai/actions/workflows/security.yml/badge.svg)](https://github.com/muradali4442/financeflow-ai/actions/workflows/security.yml)
+[![Replay suite](https://img.shields.io/badge/synthetic_replays-144-18634d)](docs/benchmarks.md)
+[![Container](https://img.shields.io/badge/Docker-Python_3.12-23527c)](Dockerfile)
 
 **A customer says they paid €4,500. The bank shows €3,000 and €1,500. What should the finance team do next?**
 
@@ -24,7 +27,11 @@ The Docker demo uses fictional records and deterministic rules. It requires no A
 
 ## What the tests revealed
 
-On five synthetic emails, Qwen 2.5 1.5B classified four intents correctly. It missed a damaged-goods dispute. The independent evidence checks still routed the case to billing. Both modes passed all 15 workflow checks, including ten variations of the same five cases. [Inspect the failed classification, timings and raw traces](docs/benchmarks.md).
+The rules baseline made the expected decision in **141 of 144 synthetic replays**. Qwen got 129 and Llama got 93. For example, the rules missed “Did you receive two identical transfers?” and recommended an exact match when the customer was flagging a possible duplicate. The workflow still stopped for human review.
+
+[Inspect the comparison and failures](docs/benchmarks.md) or open the [local safety lab](http://127.0.0.1:8790/engineering) after startup. Test whether a fictional email can authorize a write when the evidence matches perfectly.
+
+![Local model comparison and instruction safety test](docs/engineering.png)
 
 ## Explore the engineering
 
@@ -35,6 +42,10 @@ On five synthetic emails, Qwen 2.5 1.5B classified four intents correctly. It mi
 | How are approvals protected? | [Role and approval walkthrough](docs/pilot.md) · [Browser checks](validate_approval.py) |
 | How does the full dashboard connect to business systems? | [Operations guide](docs/operations.md) · [Odoo and Gmail](#optional-integrations) |
 | How is duplicate billing avoided in a separate care example? | [FastAPI and PostgreSQL case study](care/README.md) |
+
+[Engineering decisions and roadmap](docs/decisions.md) · [Threat model](docs/threat-model.md) · [Grafana walkthrough](docs/playground.md#optional-monitoring) · [Run the checks](CONTRIBUTING.md) · [Changes](CHANGELOG.md)
+
+CI uploads offline coverage XML and a CycloneDX container inventory. The [release workflow](.github/workflows/release.yml) runs only on version tags. It repeats tests and scans before publishing an image to GHCR.
 
 ## Receivables dashboard
 

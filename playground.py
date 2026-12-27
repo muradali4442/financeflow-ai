@@ -1,27 +1,27 @@
 """Loopback-only portfolio demo. No filesystem-backed business data or credentials."""
 
 import json
+import logging
 import os
 import secrets
 import threading
 import time
+from collections import deque
 from pathlib import Path
 
-import logging
-from collections import deque
+import fastapi_offline
 from fastapi import FastAPI, Response
 from fastapi.exceptions import RequestValidationError
 from fastapi.openapi.docs import get_swagger_ui_html
-from starlette.staticfiles import StaticFiles
-import fastapi_offline
-from prometheus_client import Counter, Histogram, generate_latest, CONTENT_TYPE_LATEST
-from contracts import Decision, Investigation
-from starlette.middleware.base import BaseHTTPMiddleware
-from starlette.responses import FileResponse, JSONResponse, StreamingResponse
-
+from prometheus_client import CONTENT_TYPE_LATEST, Counter, Histogram, generate_latest
 from starlette.concurrency import iterate_in_threadpool
+from starlette.middleware.base import BaseHTTPMiddleware
+from starlette.requests import Request
+from starlette.responses import FileResponse, JSONResponse, StreamingResponse
+from starlette.staticfiles import StaticFiles
 
 import investigation as lab
+from contracts import Decision, Investigation
 
 LOCAL = os.getenv("PLAYGROUND_OLLAMA") == "1"
 lock = threading.Lock()
@@ -137,12 +137,32 @@ async def cases():
     return JSONResponse(dict(cases=lab.SCENARIOS, ollama=LOCAL, model=lab.MODEL))
 
 
-async def stream(case):
+async def stream(case, parent):
+    with lab.operations.tracer.start_as_current_span(
+        "lab.run", context=parent, record_exception=False, set_status_on_exception=False
+    ) as span:
+        trace_id = format(span.get_span_context().trace_id, "032x")
+        async for line in emit(case, trace_id):
+            yield line
+
+
+async def emit(case, trace_id):
     start = time.monotonic()
     try:
         async for event in iterate_in_threadpool(lab.run(case)):
             if event["tool"] == "done":
                 runs.labels(event["result"]).inc()
+                event["trace_id"] = trace_id
+                logger.info(
+                    json.dumps(
+                        dict(
+                            event="review_ready",
+                            trace_id=trace_id,
+                            result=event["result"],
+                            ms=event["ms"],
+                        )
+                    )
+                )
                 event["ticket"] = issue(event)
             else:
                 steps.labels(event["tool"]).observe(event["ms"] / 1000)
@@ -184,7 +204,7 @@ def decision(data: Decision):
         200: {"content": {"application/x-ndjson": {"schema": {"type": "string"}}}}
     },
 )
-async def post(data: Investigation):
+async def post(data: Investigation, request: Request):
     if data.model and not LOCAL:
         raise ValueError()
     case = lab.inputs(data.case, data.payments, data.outage, data.model)
@@ -192,7 +212,10 @@ async def post(data: Investigation):
         return JSONResponse(
             {"error": "Both slots are in use. Try again shortly."}, status_code=429
         )
-    return StreamingResponse(stream(case), media_type="application/x-ndjson")
+    parent = lab.propagator.extract(
+        {"traceparent": request.headers.get("traceparent", "")}
+    )
+    return StreamingResponse(stream(case, parent), media_type="application/x-ndjson")
 
 
 async def local_only(request, call_next):

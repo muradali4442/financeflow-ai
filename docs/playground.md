@@ -37,7 +37,7 @@ PLAYGROUND_OLLAMA=1 python playground.py
 
 ```mermaid
 flowchart TD
-  UI[Browser inputs] --> API[Starlette streaming endpoint]
+  UI[Browser inputs] --> API[FastAPI streaming endpoint]
   API --> P{LangGraph planner}
   P --> M[MIME parser and intent classifier]
   M --> O[Offline rules or local Qwen]
@@ -93,3 +93,19 @@ Invalid requests and expired decisions return HTTP 400. Disallowed hosts and ori
 - The model can misunderstand a payment claim. The deterministic checks and review gate remain in place. A failed model call goes to manual review.
 - Offline execution can finish in milliseconds. Use **Inspect all graph steps** or download the JSON to inspect a fast run. No artificial latency is added.
 - The demo is for local evaluation. It has no production authentication or multi-user isolation. Keep it on loopback.
+
+## Engineering views
+
+Visit [the evaluation and safety lab](http://127.0.0.1:8790/engineering), [interactive API docs](http://127.0.0.1:8790/docs) or [Prometheus metrics](http://127.0.0.1:8790/metrics). Swagger assets ship locally. The API accepts up to 120 POSTs per minute per process. The fixed safety test is separate from the decision endpoint.
+
+### Optional monitoring
+
+Run `make monitor` from the repository root with Docker Compose and OpenSSL installed. This starts the playground with Prometheus and a local, anonymous viewer in [Grafana](http://127.0.0.1:3030/d/financeflow/investigation). Run several cases and a safety test. Wait for two five-second scrapes. To stop the dedicated stack, run the following command.
+
+```sh
+GRAFANA_PASSWORD=unused docker compose -f compose.playground.yaml -f compose.monitoring.yaml down
+```
+
+![Grafana with synthetic investigation metrics](monitoring.png)
+
+The counters reset on restart. A retry means a retry recommendation. The node timing graph shows cumulative means. The `/run` stream accepts W3C trace context, creates OpenTelemetry spans and returns a trace ID for log correlation. Inference sends trace context to the local HTTP endpoint. Span timings stay in process. There is no remote collector. PostgreSQL health belongs to the separate operator checks in [the pilot](pilot.md).

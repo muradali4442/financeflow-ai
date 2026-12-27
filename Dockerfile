@@ -5,6 +5,8 @@ COPY requirements-playground.txt ./
 RUN apt-get update && apt-get -y upgrade && rm -rf /var/lib/apt/lists/*
 RUN python -m pip install --no-cache-dir --upgrade pip
 RUN pip install --no-cache-dir -r requirements-playground.txt
+# The runtime needs no package installer or bundled build tools.
+RUN python -m pip check && python -m pip uninstall -y pip && rm -rf /usr/local/lib/python3.12/ensurepip
 COPY evaluations/*.json ./evaluations/
 COPY contracts.py engineering.html playground.py playground.html investigation.py operations.py access.py integrations.py ./
 USER 10001:10001

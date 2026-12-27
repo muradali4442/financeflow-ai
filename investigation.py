@@ -12,12 +12,18 @@ from email.message import EmailMessage
 from typing import TypedDict
 
 from langgraph.graph import END, START, StateGraph
+from opentelemetry.trace.propagation.tracecontext import TraceContextTextMapPropagator
+from prometheus_client import Counter, Histogram
 from reportlab.pdfgen.canvas import Canvas
 
 import integrations
 import operations
 
 MODEL = "qwen2.5:1.5b"
+inference = Histogram("financeflow_model_seconds", "Ollama wall time")
+tokens = Counter("financeflow_model_tokens", "Ollama input and output tokens")
+failures = Counter("financeflow_tool_failures", "Failed tool calls", ["tool"])
+propagator = TraceContextTextMapPropagator()
 SCENARIOS = {
     "split": dict(
         title="Two transfers",
@@ -103,7 +109,10 @@ PROMPT_VERSION = "intent-v2"
 
 
 def classify(text):
-    return infer(text, MODEL)["intent"]
+    with inference.time():
+        result = infer(text, MODEL)
+    tokens.inc(result["tokens"])
+    return result["intent"]
 
 
 def infer(text, model, port=11434):
@@ -125,6 +134,10 @@ def infer(text, model, port=11434):
         json.dumps(body).encode(),
         {"Content-Type": "application/json"},
     )
+    headers: dict[str, str] = {}
+    propagator.inject(headers)
+    for key, value in headers.items():
+        request.add_header(key, value)
     with urllib.request.urlopen(request, timeout=45) as response:
         data = json.load(response)
         intent = json.loads(data["response"])["intent"]
@@ -199,6 +212,7 @@ def mail(s):
             engine = MODEL
         except (ValueError, OSError, KeyError, TypeError):
             intent = "unrelated"
+            failures.labels("model").inc()
             engine = "Model unavailable"
     return dict(
         refs=refs, intent=intent, engine=engine
@@ -425,8 +439,15 @@ TOOLS = {
 def measured(fn):
     def run(state):
         start = time.perf_counter_ns()
-        patch, detail = fn(state)
         name = fn.__name__
+        with operations.tracer.start_as_current_span(
+            "lab." + name, record_exception=False, set_status_on_exception=False
+        ):
+            try:
+                patch, detail = fn(state)
+            except Exception:
+                failures.labels(name).inc()
+                raise
         replan = name == "plan" and "entries" in state and patch["next"] != "review"
         patch["event"] = dict(
             tool=name,

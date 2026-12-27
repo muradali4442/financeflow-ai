@@ -1,9 +1,11 @@
 import json
 import unittest
 from unittest.mock import patch
+
 from starlette.testclient import TestClient
-import playground
+
 import investigation as lab
+import playground
 from evaluations.run import ROOT, evaluate
 
 
@@ -50,3 +52,14 @@ class Assurance(unittest.TestCase):
             playground.deque([playground.time.monotonic()] * 120),
         ):
             self.assertEqual(self.client.post("/security-test").status_code, 429)
+
+    def test_trace_context(self):
+        trace_id = "1" * 32
+        response = self.client.post(
+            "/run",
+            json={"case": "split"},
+            headers={"traceparent": f"00-{trace_id}-1234567890abcdef-01"},
+        )
+        self.assertEqual(
+            json.loads(response.text.splitlines()[-1])["trace_id"], trace_id
+        )
