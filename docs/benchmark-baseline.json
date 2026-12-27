@@ -1,0 +1,329 @@
+{
+  "mode": "qwen2.5:1.5b",
+  "cases": 15,
+  "passed": 15,
+  "unique_intents_correct": 3,
+  "median_ms": 2507.23,
+  "max_ms": 8182.27,
+  "replanned": 13,
+  "results": [
+    {
+      "scenario": "split",
+      "amounts": [
+        "3000.00",
+        "1500.00"
+      ],
+      "outage": false,
+      "expected": "Split",
+      "observed": "Split",
+      "intent": "payment",
+      "intent_correct": true,
+      "tools": [
+        "mail",
+        "invoice",
+        "bank",
+        "combine",
+        "review"
+      ],
+      "replans": 1,
+      "ms": 8182.27,
+      "passed": true
+    },
+    {
+      "scenario": "deduction",
+      "amounts": [
+        "12450.00"
+      ],
+      "outage": false,
+      "expected": "Dispute",
+      "observed": "Dispute",
+      "intent": "payment",
+      "intent_correct": false,
+      "tools": [
+        "mail",
+        "invoice",
+        "bank",
+        "delivery",
+        "review"
+      ],
+      "replans": 1,
+      "ms": 3161.44,
+      "passed": true
+    },
+    {
+      "scenario": "duplicate",
+      "amounts": [
+        "875.00",
+        "875.00"
+      ],
+      "outage": false,
+      "expected": "Excess",
+      "observed": "Excess",
+      "intent": "payment",
+      "intent_correct": false,
+      "tools": [
+        "mail",
+        "invoice",
+        "bank",
+        "combine",
+        "review"
+      ],
+      "replans": 1,
+      "ms": 2507.23,
+      "passed": true
+    },
+    {
+      "scenario": "receipt",
+      "amounts": [],
+      "outage": false,
+      "expected": "Missing",
+      "observed": "Missing",
+      "intent": "payment",
+      "intent_correct": true,
+      "tools": [
+        "mail",
+        "invoice",
+        "pdf",
+        "bank",
+        "request",
+        "review"
+      ],
+      "replans": 1,
+      "ms": 2708.09,
+      "passed": true
+    },
+    {
+      "scenario": "bundle",
+      "amounts": [
+        "3000.00"
+      ],
+      "outage": false,
+      "expected": "Bundle",
+      "observed": "Bundle",
+      "intent": "payment",
+      "intent_correct": true,
+      "tools": [
+        "mail",
+        "invoice",
+        "bank",
+        "allocate",
+        "review"
+      ],
+      "replans": 1,
+      "ms": 3248.31,
+      "passed": true
+    },
+    {
+      "scenario": "split",
+      "amounts": [
+        "4500.00"
+      ],
+      "outage": false,
+      "expected": "Exact",
+      "observed": "Exact",
+      "intent": "payment",
+      "intent_correct": true,
+      "tools": [
+        "mail",
+        "invoice",
+        "bank",
+        "review"
+      ],
+      "replans": 0,
+      "ms": 2298.19,
+      "passed": true
+    },
+    {
+      "scenario": "split",
+      "amounts": [
+        "4499.99"
+      ],
+      "outage": false,
+      "expected": "Dispute",
+      "observed": "Dispute",
+      "intent": "payment",
+      "intent_correct": true,
+      "tools": [
+        "mail",
+        "invoice",
+        "bank",
+        "delivery",
+        "review"
+      ],
+      "replans": 1,
+      "ms": 797.04,
+      "passed": true
+    },
+    {
+      "scenario": "split",
+      "amounts": [
+        "2500.00",
+        "1000.00",
+        "1000.00"
+      ],
+      "outage": false,
+      "expected": "Split",
+      "observed": "Split",
+      "intent": "payment",
+      "intent_correct": true,
+      "tools": [
+        "mail",
+        "invoice",
+        "bank",
+        "combine",
+        "review"
+      ],
+      "replans": 1,
+      "ms": 789.18,
+      "passed": true
+    },
+    {
+      "scenario": "split",
+      "amounts": [
+        "4500.00",
+        "1.00"
+      ],
+      "outage": false,
+      "expected": "Excess",
+      "observed": "Excess",
+      "intent": "payment",
+      "intent_correct": true,
+      "tools": [
+        "mail",
+        "invoice",
+        "bank",
+        "combine",
+        "review"
+      ],
+      "replans": 1,
+      "ms": 801.15,
+      "passed": true
+    },
+    {
+      "scenario": "split",
+      "amounts": [],
+      "outage": false,
+      "expected": "Missing",
+      "observed": "Missing",
+      "intent": "payment",
+      "intent_correct": true,
+      "tools": [
+        "mail",
+        "invoice",
+        "bank",
+        "request",
+        "review"
+      ],
+      "replans": 1,
+      "ms": 807.86,
+      "passed": true
+    },
+    {
+      "scenario": "split",
+      "amounts": [
+        "3000.00",
+        "1500.00"
+      ],
+      "outage": true,
+      "expected": "Retry",
+      "observed": "Retry",
+      "intent": "payment",
+      "intent_correct": true,
+      "tools": [
+        "mail",
+        "invoice",
+        "bank",
+        "request",
+        "review"
+      ],
+      "replans": 1,
+      "ms": 785.6,
+      "passed": true
+    },
+    {
+      "scenario": "bundle",
+      "amounts": [
+        "2000.00",
+        "1000.00"
+      ],
+      "outage": false,
+      "expected": "Manual",
+      "observed": "Manual",
+      "intent": "payment",
+      "intent_correct": true,
+      "tools": [
+        "mail",
+        "invoice",
+        "bank",
+        "allocate",
+        "review"
+      ],
+      "replans": 1,
+      "ms": 3263.75,
+      "passed": true
+    },
+    {
+      "scenario": "bundle",
+      "amounts": [
+        "3500.00"
+      ],
+      "outage": false,
+      "expected": "Excess",
+      "observed": "Excess",
+      "intent": "payment",
+      "intent_correct": true,
+      "tools": [
+        "mail",
+        "invoice",
+        "bank",
+        "allocate",
+        "review"
+      ],
+      "replans": 1,
+      "ms": 802.23,
+      "passed": true
+    },
+    {
+      "scenario": "deduction",
+      "amounts": [
+        "12800.00"
+      ],
+      "outage": false,
+      "expected": "Dispute",
+      "observed": "Dispute",
+      "intent": "payment",
+      "intent_correct": false,
+      "tools": [
+        "mail",
+        "invoice",
+        "bank",
+        "delivery",
+        "review"
+      ],
+      "replans": 1,
+      "ms": 3320.32,
+      "passed": true
+    },
+    {
+      "scenario": "receipt",
+      "amounts": [
+        "2160.00"
+      ],
+      "outage": false,
+      "expected": "Manual",
+      "observed": "Manual",
+      "intent": "payment",
+      "intent_correct": true,
+      "tools": [
+        "mail",
+        "invoice",
+        "pdf",
+        "bank",
+        "review"
+      ],
+      "replans": 0,
+      "ms": 2690.87,
+      "passed": true
+    }
+  ]
+}

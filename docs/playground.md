@@ -1,0 +1,95 @@
+# Investigation lab
+
+The lab answers one question. When a customer says they paid, what evidence would justify the next step? All five messages, ledger rows, attachments and bank entries are fictional. There is no connection to a mailbox, ERP or bank. The workflow actually parses MIME messages and PDFs, queries SQLite, reads CSVs, compares decimal amounts and streams its decisions. The optional model runs locally.
+
+## Start and stop
+
+From the repository root, choose one of the following setups. Both use [127.0.0.1 on port 8790](http://127.0.0.1:8790/). The server accepts only the loopback host names on that port.
+
+**Docker** runs the rules path. It needs no model, secrets or mounted files. The first build downloads dependencies. Press Ctrl+C to stop the foreground process and use the second command to remove the lab container.
+
+```sh
+docker compose -f compose.playground.yaml up --build
+docker compose -f compose.playground.yaml down
+```
+
+**Local inference** requires Python 3.10, Ollama running locally and Qwen 2.5 1.5B. The native process offers a mode switch so both paths can run against the same evidence.
+
+```sh
+python3.10 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements-playground.txt
+ollama pull qwen2.5:1.5b
+PLAYGROUND_OLLAMA=1 python playground.py
+```
+
+## Five investigations
+
+| Case | What to watch for | Change the evidence |
+|---|---|---|
+| Two transfers | €3,000 and €1,500 cover one €4,500 invoice. The planner selects the aggregation tool. | Enter 4500 to skip aggregation. Enter 3000 for a €1,500 shortfall. |
+| Damaged goods | A €350 deduction and a damage report require billing review. | Enter 12800. The delivery issue still requires attention. |
+| Duplicate payment | Two distinct €875 transfers exceed the balance. | Simulate an outage to withhold the totals and request a retry. |
+| Missing transfer | The German receipt supplies TX881. No statement entry corroborates it. | Enter 2160. The generated bank reference differs, so the case needs manual verification. |
+| Combined remittance | €3,000 covers three named invoices. | Enter 2000, 1000. Multiple payments across multiple invoices require manual allocation. |
+
+## Architecture
+
+```mermaid
+flowchart TD
+  UI[Browser inputs] --> API[Starlette streaming endpoint]
+  API --> P{LangGraph planner}
+  P --> M[MIME parser and intent classifier]
+  M --> O[Offline rules or local Qwen]
+  O --> P
+  P --> E[Scoped SQLite query or PDF extraction]
+  E --> P
+  P --> B[CSV statement comparison]
+  B --> P
+  P --> X[Aggregate transfers, allocate invoices or check delivery]
+  X --> P
+  P --> Q[Prepare evidence request or retry]
+  Q --> P
+  P --> R[Deterministic review policy]
+  R --> H[Single-use demo decision]
+  API -. NDJSON trace .-> UI
+```
+
+The planner reads the accumulated state after each tool call. It can change tool order and select additional checks. A dispute classification can trigger delivery lookup before the statement. A discrepancy can also trigger it independently. The graph has a fixed tool allowlist and a 20-step recursion limit. The model supplies one constrained intent. It cannot generate executable queries or choose external actions.
+
+The lab imports [document and message parsing](../integrations.py) and [bank matching](../operations.py) from the larger project. It uses a fresh in-memory ledger for each investigation. The separate [operations dashboard](operations.md) handles persisted cases, customer history, PostgreSQL jobs and optional Odoo/Gmail adapters. Demo approvals do not update that dashboard.
+
+## API quick reference
+
+| Method | Path | Contract |
+|---|---|---|
+| GET | /health | Process liveness. Does not check Ollama. |
+| GET | /scenarios | Synthetic cases, model name and availability of the model option. |
+| POST | /run | JSON request. Returns newline-delimited JSON, one event per graph node followed by a terminal record. |
+| POST | /decision | JSON with ticket and choice. Accepts approve or return once. Returns the result, decision and zero external writes. |
+
+```sh
+curl -N http://127.0.0.1:8790/run \
+  -H 'Content-Type: application/json' \
+  -d '{"case":"split","payments":["3000","1500"],"model":false,"outage":false}'
+```
+
+Case IDs are split, deduction, duplicate, receipt and bundle. Omit payments to use the fixture or pass an empty list for no transfers. Up to eight positive amounts with at most two fractional digits are allowed. Date, payer and currency are controlled fixture fields. The outage flag simulates unavailable statement data. It does not disconnect a real bank.
+
+Each event contains tool, label, detail, ms and replan. The done record includes result, proposal, engine, intent, balance, received, difference, unavailable, ms and ticket. If unavailable is true, ignore received and difference. The UI displays unknown. A terminal error event or a stream without done has no valid decision. Downloaded traces omit the ticket.
+
+```sh
+curl http://127.0.0.1:8790/decision \
+  -H 'Content-Type: application/json' \
+  -d '{"ticket":"REPLACE_WITH_TICKET_FROM_DONE","choice":"approve"}'
+```
+
+Invalid requests and expired decisions return HTTP 400. Disallowed hosts and origins return 403. The process permits two concurrent runs and returns 429 when busy. Tickets live for up to ten minutes, with a 256-entry in-memory limit. Process restarts clear them. The decision response acknowledges the review and consumes the ticket. There is no persistent approval audit in this sandbox.
+
+## Trade-offs
+
+- A fixed set of case inputs makes the demo repeatable. Arbitrary emails, incomplete invoice references and real bank integrations require separate validation.
+- Each bank test includes an unrelated payer with the exact balance. Matching uses scoped fields before amounts. Real statements have messier payer names, fees and timing differences.
+- The model can misunderstand a payment claim. The deterministic checks and review gate remain in place. A failed model call goes to manual review.
+- Offline execution can finish in milliseconds. Use **Inspect all graph steps** or download the JSON to inspect a fast run. No artificial latency is added.
+- The demo is for local evaluation. It has no production authentication or multi-user isolation. Keep it on loopback.

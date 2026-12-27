@@ -1,10 +1,44 @@
 # FinanceFlow AI
 
-[Backend case study · Correcting care visits without double charging](care/README.md) · Python 3.12, FastAPI, SQLAlchemy 2, Alembic and PostgreSQL 17
-
 [![Tests](https://github.com/muradali4442/financeflow-ai/actions/workflows/tests.yml/badge.svg)](https://github.com/muradali4442/financeflow-ai/actions/workflows/tests.yml)
 
-An accounts receivable assistant for small teams using Odoo. It checks overdue balances, reads customer replies with a local language model and pauses reminders when a payment or dispute needs investigation.
+**A customer says they paid €4,500. The bank shows €3,000 and €1,500. What should the finance team do next?**
+
+FinanceFlow investigates overdue invoices with Python, LangGraph and an optional local language model. It checks payment evidence, revises the plan when a direct match fails and stops for human review. The browser shows the tools, evidence and elapsed time for every run.
+
+[Watch the 56-second demo](https://github.com/muradali4442/financeflow-ai/raw/refs/heads/main/docs/walkthrough.mp4) · [Architecture and API](docs/playground.md#architecture) · [Evaluation results](docs/benchmarks.md) · [Implementation](investigation.py)
+
+![FinanceFlow tracing two transfers through a split payment review](docs/playground.png)
+
+## Run the investigation lab
+
+From a clone of this repository, run one command.
+
+```sh
+docker compose -f compose.playground.yaml up --build
+```
+
+Open [the lab on port 8790](http://127.0.0.1:8790/). Choose **Two transfers** and run the investigation. Remove the second transfer and run it again. The same email now leads to a €1,500 shortfall. Toggle the bank outage to see why an unavailable balance must stay unknown.
+
+The Docker demo uses fictional records and deterministic rules. It requires no API keys or model download. [Enable Ollama locally](docs/playground.md#start-and-stop) to compare the classifier with the rules path. The lab runs separately from the dashboard and cannot post payments or send messages.
+
+## What the tests revealed
+
+On five synthetic emails, Qwen 2.5 1.5B classified four intents correctly. It missed a damaged-goods dispute. The independent evidence checks still routed the case to billing. Both modes passed all 15 workflow checks, including ten variations of the same five cases. [Inspect the failed classification, timings and raw traces](docs/benchmarks.md).
+
+## Explore the engineering
+
+| Question | Where to look |
+|---|---|
+| How does the agent replan? | [Planner and graph](investigation.py) · [Streaming API](playground.py) |
+| What happens after a worker crash? | [PostgreSQL leases and retries](jobs.py) · [Recovery tests](validate_storage.py) |
+| How are approvals protected? | [Role and approval walkthrough](docs/pilot.md) · [Browser checks](validate_approval.py) |
+| How does the full dashboard connect to business systems? | [Operations guide](docs/operations.md) · [Odoo and Gmail](#optional-integrations) |
+| How is duplicate billing avoided in a separate care example? | [FastAPI and PostgreSQL case study](care/README.md) |
+
+## Receivables dashboard
+
+The larger application adds persisted cases, Odoo development snapshots, Gmail, daily background reviews, financial document extraction and separate analyst and reviewer roles.
 
 [Managed sign-in lab](docs/managed.md) · HTTPS, OpenID Connect, a company-scoped Odoo feed, encrypted PostgreSQL backups and local evaluation.
 

@@ -1,0 +1,43 @@
+"""Browser smoke test for a running local or Docker lab."""
+
+from playwright.sync_api import sync_playwright
+import json
+
+
+def validate():
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch(channel="chrome")
+        page = browser.new_page()
+        page.set_default_timeout(6000)
+        errors = []
+        page.on("pageerror", lambda e: errors.append(str(e)))
+        page.goto("http://127.0.0.1:8790/")
+        page.wait_for_selector("#run:enabled")
+        page.select_option("#mode", "rules")
+        for width in [320, 768, 1440]:
+            page.set_viewport_size(dict(width=width, height=920))
+            for name in ("split", "deduction", "receipt", "duplicate", "bundle"):
+                page.locator(f"[data-key={name}]").click()
+                page.locator("#run").click()
+                page.locator(".verdict").wait_for()
+                assert page.evaluate("document.documentElement.scrollWidth") <= width
+        page.locator("#review .primary").click()
+        page.locator(".approved").wait_for()
+        with page.expect_download() as downloaded:
+            page.locator("#download").click()
+        data = json.loads(downloaded.value.path().read_text())
+        assert (
+            data["decision"]["external_writes"] == 0
+            and "ticket" not in data["trace"][-1]
+        )
+        page.locator("#outage").check()
+        assert page.locator("#review button").count() == 0
+        page.locator("#run").click()
+        page.get_by_text("Retry required", exact=True).wait_for()
+        assert not errors, errors
+        browser.close()
+    print("Playground browser checks passed")
+
+
+if __name__ == "__main__":
+    validate()
