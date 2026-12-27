@@ -90,7 +90,7 @@
       },
       "targets": [
         {
-          "expr": "financeflow_runs_total{result=\"Retry\"} or vector(0)",
+          "expr": "sum(financeflow_runs_total{result=\"Retry\"}) or vector(0)",
           "refId": "A",
           "legendFormat": "Bank retries"
         }

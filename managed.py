@@ -164,8 +164,8 @@ def create():
                     app.refresh_workspace("odoo")
                 result = app.payload("odoo", data, actor, role)
                 return jsonify(dict(result, managed=True, account=email))
-        except app.assistant.PlanError as exc:
-            return jsonify(error=str(exc)), 409
+        except app.assistant.PlanError:
+            return jsonify(error="Check the investigation scope and try again."), 409
         except (ValueError, TypeError, KeyError, OSError):
             return jsonify(error="Check the feed and refresh the invoice."), 409
 

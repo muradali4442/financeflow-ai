@@ -1,11 +1,9 @@
 **
-!requirements.txt
 !requirements-playground.txt
 !playground.py
 !playground.html
 !investigation.py
 !operations.py
-!storage.py
 !access.py
 !integrations.py
 !contracts.py

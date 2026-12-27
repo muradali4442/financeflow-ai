@@ -124,7 +124,9 @@ def interpret(goal, model):
         scope = proposed_scope
     if proposed_scope and proposed_scope != scope and "intent rule" not in planner:
         planner += " + scope rule"
-    periods = re.findall(r"(\d+)\s*[- ]?days?", text)
+    if re.search(r"(?<!\d)\d{6,}\s*-?days?", text):
+        raise PlanError("Use a threshold from 1 to 36500 days.")
+    periods = re.findall(r"(?<!\d)(\d{1,5})\s*-?days?", text)
     if len(periods) > 1 or re.search(
         r"\b(less than|under|between|last|younger|weeks?|months?)\b", text
     ):
