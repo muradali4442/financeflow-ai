@@ -2,7 +2,7 @@
 check:
 	ruff check *.py evaluations
 	ruff format --check *.py evaluations
-	mypy --strict contracts.py
+	mypy --strict contracts.py routing.py
 test:
 	coverage run --source=. --omit='test*,validate*,care/*,local/*,.venv/*' -m unittest -q
 	coverage xml

@@ -57,6 +57,9 @@ web = FastAPI(
 web.mount(
     "/assets", StaticFiles(directory=Path(fastapi_offline.__file__).parent / "static")
 )
+routes = Counter(
+    "financeflow_routes", "Classifier routing decisions", ["route", "handoff"]
+)
 runs = Counter("financeflow_runs", "Completed investigations", ["result"])
 steps = Histogram("financeflow_step_seconds", "Node runtime", ["tool"])
 duration = Histogram("financeflow_run_seconds", "Stream lifetime")
@@ -163,7 +166,9 @@ async def emit(case, trace_id):
                         )
                     )
                 )
-                event["ticket"] = issue(event)
+                routes.labels(event["route"], str(event["handoff"]).lower()).inc()
+                if not event["handoff"]:
+                    event["ticket"] = issue(event)
             else:
                 steps.labels(event["tool"]).observe(event["ms"] / 1000)
             yield json.dumps(event) + "\n"
@@ -205,9 +210,15 @@ def decision(data: Decision):
     },
 )
 async def post(data: Investigation, request: Request):
-    if data.model and not LOCAL:
+    if data.model and (not LOCAL or data.adaptive):
         raise ValueError()
-    case = lab.inputs(data.case, data.payments, data.outage, data.model)
+    case = lab.inputs(
+        data.case,
+        data.payments,
+        data.outage,
+        LOCAL if data.adaptive else data.model,
+        data.adaptive,
+    )
     if not slots.acquire(False):
         return JSONResponse(
             {"error": "Both slots are in use. Try again shortly."}, status_code=429

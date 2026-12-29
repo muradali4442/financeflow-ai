@@ -1,5 +1,18 @@
 # Evaluation report
 
+## Adaptive routing replay
+
+Each of the 144 evidence replays passes through the router. A required hold means the message is labelled duplicate or unrelated, the bank is offline, or the statement shows excess funds. These conditions overlap and cover 96 cases. This measures handoff behavior separately from decision accuracy.
+
+| Mode | Rules route | Model route | Human route | Final holds | Missed required holds |
+|---|---:|---:|---:|---:|---:|
+| [Adaptive offline](adaptive-offline.json) | 50 | 0 | 94 | 104 | 0 |
+| [Adaptive with Qwen](adaptive-qwen.json) | 50 | 10 | 84 | 96 | 0 |
+
+Qwen was requested for 10 of 144 cases. Compared with a policy that requests inference on every case, the reduction is (144 − 10) / 144 = **93.1%** before caching. Offline mode escalated eight additional cases. Both modes caught all 96 required holds.
+
+Run `python -m evaluations.adaptive` or add `--model` with Qwen available locally. [The replay](../evaluations/adaptive.py) caches repeated text, so ten model requests used two unique inferences. Interactive runs do not share that cache. The final hold count includes cases escalated after statement checks. These figures measure this synthetic set only. No time savings or production accuracy are inferred.
+
 ## Bilingual replay suite
 
 | Engine | Intent / 24 | Decision / 144 | Required tool / 144 | Median inference | Total tokens |

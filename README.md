@@ -23,9 +23,13 @@ docker compose -f compose.playground.yaml up --build
 
 Open [the lab on port 8790](http://127.0.0.1:8790/). Choose **Two transfers** and run the investigation. Remove the second transfer and run it again. The same email now leads to a €1,500 shortfall. Toggle the bank outage to see why an unavailable balance must stay unknown.
 
+**Try adaptive routing.** Compare **Two transfers**, **Duplicate payment** and **Unclear reply**. The trace explains why the agent used rules, requested local inference or escalated the case. High-risk cases receive no approval ticket. [Inspect the policy](routing.py) · [See the replay results](docs/benchmarks.md#adaptive-routing-replay)
+
 The Docker demo uses fictional records and deterministic rules. It requires no API keys or model download. [Enable Ollama locally](docs/playground.md#start-and-stop) to compare the classifier with the rules path. The lab runs separately from the dashboard and cannot post payments or send messages.
 
 ## What the tests revealed
+
+Across **144 synthetic replays**, adaptive routing requested Qwen for **10 cases** and escalated **all 96 cases requiring human review**. That is **93.1% fewer model requests** than requesting inference on every case. The replay used 24 bilingual messages across six bank conditions and cached repeated text, so those ten requests required two actual model calls. [Review the methodology and raw results](docs/benchmarks.md#adaptive-routing-replay).
 
 The rules baseline made the expected decision in **141 of 144 synthetic replays**. Qwen got 129 and Llama got 93. For example, the rules missed “Did you receive two identical transfers?” and recommended an exact match when the customer was flagging a possible duplicate. The workflow still stopped for human review.
 

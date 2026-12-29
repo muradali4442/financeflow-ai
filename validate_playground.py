@@ -13,6 +13,13 @@ def validate():
         page.on("pageerror", lambda e: errors.append(str(e)))
         page.goto("http://127.0.0.1:8790/")
         page.wait_for_selector("#run:enabled")
+        assert page.input_value("#mode") == "adaptive"
+        page.locator("[data-key=unclear]").click()
+        page.locator("#run").click()
+        page.locator(".verdict").wait_for()
+        if page.locator("#mode option").count() == 2:
+            page.get_by_text("Human review required", exact=True).wait_for()
+            assert page.locator("#review button").count() == 0
         page.select_option("#mode", "rules")
         for width in [320, 768, 1440]:
             page.set_viewport_size(dict(width=width, height=920))
@@ -34,6 +41,15 @@ def validate():
         assert page.locator("#review button").count() == 0
         page.locator("#run").click()
         page.get_by_text("Retry required", exact=True).wait_for()
+        with page.expect_download() as downloaded:
+            page.locator("#download").click()
+        end = json.loads(downloaded.value.path().read_text())["trace"][-1]
+        assert end["received"] is None and end["difference"] is None
+        page.locator("[data-key=duplicate]").click()
+        page.locator("#payments").fill("875")
+        page.locator("#run").click()
+        page.get_by_text("Check duplicate claim", exact=True).wait_for()
+        page.get_by_text("Totals match", exact=True).wait_for()
         page.goto("http://127.0.0.1:8790/engineering")
         page.locator("tbody tr").nth(2).wait_for()
         page.locator("button").click()

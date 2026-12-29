@@ -1,0 +1,23 @@
+{
+  "cases": 144,
+  "routes": {
+    "rules": 50,
+    "human": 84,
+    "model": 10
+  },
+  "outcomes": {
+    "Exact": 6,
+    "Split": 6,
+    "Shortfall": 6,
+    "Excess": 33,
+    "Missing": 12,
+    "Retry": 18,
+    "Manual": 45,
+    "Dispute": 18
+  },
+  "handoffs": 96,
+  "required_holds": 96,
+  "missed_holds": 0,
+  "model_requests": 10,
+  "unique_inferences": 2
+}

@@ -6,7 +6,6 @@ import tempfile
 from email import policy
 from email.message import EmailMessage
 from email.parser import BytesParser
-from email.utils import parseaddr
 from pathlib import Path
 
 from pypdf import PdfReader
@@ -123,10 +122,18 @@ def gmail(interactive=True):
 
 def parse_reply(raw, row):
     msg = BytesParser(policy=policy.default).parsebytes(raw)
-    if parseaddr(str(msg["From"]))[1].lower() != row["email"].lower():
+    senders = msg.get_all("From", [])
+    subjects = msg.get_all("Subject", [])
+    if len(senders) != 1 or len(subjects) != 1 or senders[0].defects:
+        return
+    addresses = senders[0].addresses
+    if (
+        len(addresses) != 1
+        or addresses[0].addr_spec.casefold() != row["email"].casefold()
+    ):
         return
     if not re.search(
-        r"(?<![\w/-])" + re.escape(row["ref"]) + r"(?![\w/-])", str(msg["Subject"])
+        r"(?<![\w/-])" + re.escape(row["ref"]) + r"(?![\w/-])", str(subjects[0])
     ):
         return
     part = msg.get_body(preferencelist=("plain",))

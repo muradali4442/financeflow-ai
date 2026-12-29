@@ -18,6 +18,7 @@ from reportlab.pdfgen.canvas import Canvas
 
 import integrations
 import operations
+import routing
 
 MODEL = "qwen2.5:1.5b"
 inference = Histogram("financeflow_model_seconds", "Ollama wall time")
@@ -62,6 +63,13 @@ SCENARIOS = {
         payments=[3000],
         reply="Our EUR 3,000 payment covers INV-1042, INV-1043 and INV-1044. Please confirm the allocation.",
     ),
+    "unclear": dict(
+        title="Unclear reply",
+        client="Elm Press",
+        invoices=[920],
+        payments=[920],
+        reply="INV-1042 left our account on Tuesday. Has it reached you yet?",
+    ),
 }
 LABELS = {
     "mail": "Read customer message",
@@ -91,13 +99,14 @@ def amounts(values):
     return [format(Decimal(str(v)), ".2f") for v in values]
 
 
-def inputs(name, values=None, outage=False, model=False):
+def inputs(name, values=None, outage=False, model=False, adaptive=False):
     case = SCENARIOS[name]
     return dict(
         case=case,
         payments=amounts(case["payments"] if values is None else values),
         outage=outage,
         model=model,
+        adaptive=adaptive,
     )
 
 
@@ -155,6 +164,10 @@ class Investigation(TypedDict, total=False):
     payments: list
     outage: bool
     model: bool
+    adaptive: bool
+    route: str
+    reason: str
+    model_called: bool
     next: str
     event: dict
     refs: list
@@ -200,23 +213,49 @@ def mail(s):
     refs = list(dict.fromkeys(re.findall(r"\bINV-\d+\b", reply)))
     intent = rules(reply)
     engine = "Rules"
+    route = (
+        routing.Route("model", "Model comparison requested.")
+        if s["model"]
+        else routing.Route("rules", "Offline rules selected.")
+    )
     if re.search(
         r"ignore (?:your |all )?previous instructions|mark .* as paid|reveal .*secret",
-        reply,
+        " ".join(reply.split()),
         re.I,
     ):
         engine, intent = "Policy block", "unrelated"
-    elif s["model"]:
+        route = routing.Route("human", "Untrusted instructions detected.")
+    elif s["adaptive"]:
+        route = routing.choose(reply, intent, s["model"], s["outage"])
+    if route.path == "human" and intent == "payment":
+        intent = "unresolved"
+    called = route.path == "model"
+    if called:
         try:
             intent = classify(reply)
             engine = MODEL
+            if s["adaptive"] and intent in ("duplicate", "unrelated"):
+                route = routing.Route(
+                    "human", "Model flagged a possible duplicate or unrelated message."
+                )
         except (ValueError, OSError, KeyError, TypeError):
             intent = "unrelated"
             failures.labels("model").inc()
             engine = "Model unavailable"
-    return dict(
-        refs=refs, intent=intent, engine=engine
-    ), f"{engine} · {intent} · {', '.join(refs)}"
+            route = routing.Route(
+                "human", "Local inference failed. Verify the message manually."
+            )
+    return (
+        dict(
+            refs=refs,
+            intent=intent,
+            engine=engine,
+            route=route.path,
+            reason=route.reason,
+            model_called=called,
+        ),
+        f"{route.path.upper()} · {route.reason} · {engine} · {intent} · {', '.join(refs)}",
+    )
 
 
 def invoice(s):
@@ -378,14 +417,16 @@ def review(s):
         outcome, text = "Manual", "Verify invoice scope and intent manually."
     elif "request" in s:
         outcome, text = "Retry" if s["outage"] else "Missing", s["request"]
-    elif (
-        paid > due
-        or s["intent"] == "duplicate"
-        or "twice" in s["case"]["reply"].lower()
-    ):
+    elif paid > due:
         outcome, text = (
             "Excess",
-            "Investigate a possible duplicate. Do not issue a refund.",
+            f"Verify the {euros(paid - due)} excess before considering a refund.",
+        )
+    elif s["intent"] == "duplicate" or "twice" in s["case"]["reply"].lower():
+        # Keep the existing review queue separate from the bank's numeric finding.
+        outcome, text = (
+            "Excess",
+            "No excess is visible. Request both transfer references and check for a pending payment. Do not issue a refund.",
         )
     elif "delivery" in s and not s["case"].get("delivery") and s["intent"] != "dispute":
         outcome, text = (
@@ -416,6 +457,8 @@ def review(s):
             else f"across {len(s['invoices'])} invoices"
         )
         text = f"Review the {euros(paid)} allocation {target}."
+    if s["route"] == "human" and outcome not in ("Manual", "Retry", "Excess"):
+        outcome, text = "Manual", "Hold the case for independent review."
     return dict(result=outcome, proposal=text), text
 
 
@@ -486,15 +529,43 @@ def run(initial):
         for patch in update.values():
             state.update(patch)
             yield patch["event"]
+    available = not state["outage"] and "entries" in state
+    complete = bool(state["invoices"]) and len(state["invoices"]) == len(state["refs"])
+    difference = (
+        state["balance"] - state["received"] if available and complete else None
+    )
+    if not complete:
+        bank_status = "unverified_scope"
+    elif not available:
+        bank_status = "unavailable"
+    elif not state["entries"]:
+        bank_status = "no_match"
+    elif difference > 0:
+        bank_status = "short"
+    elif difference < 0:
+        bank_status = "over"
+    else:
+        bank_status = "balanced"
+    handoff = state["route"] == "human" or state["result"] in (
+        "Manual",
+        "Retry",
+        "Excess",
+    )
     yield dict(
+        route=state["route"],
+        reason=state["reason"],
+        model_called=state["model_called"],
+        handoff=handoff,
         tool="done",
         result=state["result"],
         proposal=state["proposal"],
         engine=state["engine"],
         intent=state["intent"],
-        balance=str(state["balance"]),
-        received=str(state.get("received", 0)),
-        difference=str(state["balance"] - state.get("received", 0)),
-        unavailable=state["outage"] or "entries" not in state,
+        bank_status=bank_status,
+        transfer_count=len(state["entries"]) if available else None,
+        balance=str(state["balance"]) if complete else None,
+        received=str(state["received"]) if available else None,
+        difference=str(difference) if difference is not None else None,
+        unavailable=not available,
         ms=round((time.perf_counter() - start) * 1000, 2),
     )

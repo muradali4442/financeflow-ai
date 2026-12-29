@@ -81,3 +81,31 @@ class PlaygroundTests(unittest.TestCase):
             self.assertRaises(ValueError),
         ):
             playground.decide(token, "approve")
+
+    def test_bank_evidence_is_independent_of_review_queue(self):
+        for payments, status, difference in [
+            ([875], "balanced", "0.00"),
+            ([874.99], "short", "0.01"),
+            ([875, 0.01], "over", "-0.01"),
+            ([], "no_match", "875"),
+        ]:
+            with self.subTest(payments=payments):
+                end = list(lab.run(lab.inputs("duplicate", payments)))[-1]
+                self.assertEqual(end["bank_status"], status)
+                self.assertEqual(end["transfer_count"], len(payments))
+                self.assertEqual(end["difference"], difference)
+
+    def test_unavailable_evidence_is_never_zero(self):
+        state = lab.inputs("split")
+        state["case"] = dict(state["case"], reply="INV-1042 and INV-9999 were paid.")
+        for inputs, status in [
+            (state, "unverified_scope"),
+            (lab.inputs("split", outage=True), "unavailable"),
+        ]:
+            end = list(lab.run(inputs))[-1]
+            self.assertEqual(end["bank_status"], status)
+            for field in ("received", "difference", "transfer_count"):
+                self.assertIsNone(end[field])
+            self.assertEqual(
+                end["balance"], None if status == "unverified_scope" else "4500"
+            )

@@ -54,6 +54,16 @@ class Integrations(unittest.TestCase):
                 expected,
             )
 
+    def test_inbox_rejects_ambiguous_headers(self):
+        row = dict(email="payer@example.org", ref="INV-101")
+        for extra in [
+            ", other@example.org",
+            "\nFrom: other@example.org",
+            "\nSubject: INV-102",
+        ]:
+            raw = f"From: payer@example.org{extra}\nSubject: INV-101\n\nPaid".encode()
+            self.assertIsNone(integrations.parse_reply(raw, row))
+
     def test_reserved_send(self):
         r = app.read(self.db)["demo101"]
         r.update(

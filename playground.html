@@ -149,7 +149,7 @@
       }
       #scenarios {
         display: grid;
-        grid-template-columns: repeat(5, 1fr);
+        grid-template-columns: repeat(3, 1fr);
         margin-bottom: 20px;
         border-block: 1px solid #b6bdc2;
       }
@@ -467,6 +467,7 @@
         </div>
         <div class="buttons">
           <select aria-label="Execution mode" id="mode">
+            <option value="adaptive">Adaptive routing</option>
             <option value="rules">Offline rules</option></select
           ><button id="run" class="primary" disabled>
             Run investigation →
@@ -663,24 +664,35 @@
                 Dispute: "Billing dispute",
                 Missing: "Missing transfer",
                 Shortfall: "Short payment",
-                Excess: "Possible overpayment",
+                Excess: e.bank_status === "over" ? "Excess received" : "Check duplicate claim",
                 Retry: "Retry required",
                 Manual: "Manual check",
               }[e.result],
               "verdict",
             ),
           );
-          line(out, "Invoice total", money(e.balance));
+          line(out, "Invoice total", e.balance === null ? "Unknown" : money(e.balance));
+          line(out, "Bank evidence", {
+            unverified_scope: "Scope incomplete",
+            unavailable: "Unavailable",
+            no_match: "No linked entries",
+            balanced: "Totals match",
+            over: "Above invoice total",
+            short: "Below invoice total",
+          }[e.bank_status]);
           line(
             out,
-            "Linked transfers",
+            e.transfer_count === null ? "Linked transfers" : `Linked transfers (${e.transfer_count})`,
             e.unavailable ? "Unknown" : money(e.received),
           );
           line(
             out,
-            +e.difference < 0 ? "Excess" : "Uncovered",
-            e.unavailable ? "Unknown" : money(Math.abs(+e.difference)),
+            e.bank_status === "over" ? "Excess" : "Uncovered",
+            e.difference === null ? "Unknown" : money(Math.abs(+e.difference)),
           );
+          const route = node("div", "", "outcome");
+          route.append(node("h3", {rules:"Rules",model:"Local model",human:"Human review"}[e.route] + (e.model_called ? " · 1 model call" : " · No model call")), node("p", e.reason));
+          out.append(route);
           const box = node("div", "", "outcome");
           box.append(node("h3", "Proposed action"), node("p", e.proposal));
           out.append(box);
@@ -693,7 +705,10 @@
             b.onclick = () => decide(id);
             buttons.append(b);
           }
-          $("#review").append(buttons);
+          if (e.handoff) {
+            $("#status").textContent = "Human review required";
+            $("#review").append(node("p", "Escalated for review · No approval issued"));
+          } else $("#review").append(buttons);
           $("#info").textContent =
             e.engine +
             " · " +
@@ -752,6 +767,7 @@
           case: chosen,
           payments: text ? text.split(",").map((x) => x.trim()) : [],
           outage: $("#outage").checked,
+          adaptive: $("#mode").value === "adaptive",
           model: $("#mode").value === "model",
         };
         try {
@@ -767,7 +783,7 @@
             buf = lines.pop();
             for (const line of lines) if (line) eventRow(JSON.parse(line));
           }
-          if (!ticket) throw Error("Trace interrupted. Run again.");
+          if (trace.at(-1)?.tool !== "done") throw Error("Trace interrupted. Run again.");
         } catch (err) {
           $("#error").textContent = err.message;
           $("#status").textContent = "Stopped";
@@ -796,7 +812,7 @@
         cases = data.cases;
         if (data.ollama) {
           $("#mode").add(new Option("Ollama · " + data.model, "model"));
-          $("#mode").value = "model";
+          $("#mode").options[0].text = "Adaptive · local AI";
         }
         Object.entries(cases).forEach(([key, c], i) => {
           const b = node("button", "");

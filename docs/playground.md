@@ -1,6 +1,6 @@
 # Investigation lab
 
-The lab answers one question. When a customer says they paid, what evidence would justify the next step? All five messages, ledger rows, attachments and bank entries are fictional. There is no connection to a mailbox, ERP or bank. The workflow actually parses MIME messages and PDFs, queries SQLite, reads CSVs, compares decimal amounts and streams its decisions. The optional model runs locally.
+The lab answers one question. When a customer says they paid, what evidence would justify the next step? All six messages, ledger rows, attachments and bank entries are fictional. There is no connection to a mailbox, ERP or bank. The workflow actually parses MIME messages and PDFs, queries SQLite, reads CSVs, compares decimal amounts and streams its decisions. The optional model runs locally.
 
 ## Start and stop
 
@@ -23,7 +23,7 @@ ollama pull qwen2.5:1.5b
 PLAYGROUND_OLLAMA=1 python playground.py
 ```
 
-## Five investigations
+## Six investigations
 
 | Case | What to watch for | Change the evidence |
 |---|---|---|
@@ -32,6 +32,13 @@ PLAYGROUND_OLLAMA=1 python playground.py
 | Duplicate payment | Two distinct €875 transfers exceed the balance. | Simulate an outage to withhold the totals and request a retry. |
 | Missing transfer | The German receipt supplies TX881. No statement entry corroborates it. | Enter 2160. The generated bank reference differs, so the case needs manual verification. |
 | Combined remittance | €3,000 covers three named invoices. | Enter 2000, 1000. Multiple payments across multiple invoices require manual allocation. |
+| Unclear reply | Indirect wording triggers local classification when enabled. | Compare adaptive mode with the offline rules baseline. |
+
+## Adaptive routing
+
+The browser opens in adaptive mode. Clear payment claims and disputes use rules. Refund requests, conflicting wording, possible duplicates and outages go to human review. Ambiguous messages may receive one local intent classification when the server has Ollama enabled. Offline or failed inference requires a human. The model cannot select tools or approve a plan.
+
+Regardless of the classifier, the graph checks the invoice scope and statement independently. Manual outcomes, outages, excess payments and direct escalations receive no approval ticket. The playground records the handoff locally without contacting an operator. Other outcomes still require an explicit simulated decision.
 
 ## Architecture
 
@@ -71,12 +78,14 @@ The lab imports [document and message parsing](../integrations.py) and [bank mat
 ```sh
 curl -N http://127.0.0.1:8790/run \
   -H 'Content-Type: application/json' \
-  -d '{"case":"split","payments":["3000","1500"],"model":false,"outage":false}'
+  -d '{"case":"split","payments":["3000","1500"],"adaptive":true,"outage":false}'
 ```
 
-Case IDs are split, deduction, duplicate, receipt and bundle. Omit payments to use the fixture or pass an empty list for no transfers. Up to eight positive amounts with at most two fractional digits are allowed. Date, payer and currency are controlled fixture fields. The outage flag simulates unavailable statement data. It does not disconnect a real bank.
+Case IDs are split, deduction, duplicate, receipt, bundle and unclear. Omit payments to use the fixture or pass an empty list for no transfers. Up to eight positive amounts with at most two fractional digits are allowed. Date, payer and currency are controlled fixture fields. The outage flag simulates unavailable statement data. It does not disconnect a real bank.
 
-Each event contains tool, label, detail, ms and replan. The done record includes result, proposal, engine, intent, balance, received, difference, unavailable, ms and ticket. If unavailable is true, ignore received and difference. The UI displays unknown. A terminal error event or a stream without done has no valid decision. Downloaded traces omit the ticket.
+Set `adaptive` to true for routing. Omitting both flags preserves the offline rules API. The separate `model` flag forces local classification for comparison and cannot be combined with adaptive mode.
+
+The terminal record includes `route`, `reason`, `model_called` and `handoff`. A human route can follow a failed model attempt. The `ticket` field is present only for eligible plans. If unavailable is true, ignore received and difference. The UI displays unknown. A terminal error event or a stream without done has no valid decision. Downloaded traces omit the ticket.
 
 ```sh
 curl http://127.0.0.1:8790/decision \
@@ -85,6 +94,19 @@ curl http://127.0.0.1:8790/decision \
 ```
 
 Invalid requests and expired decisions return HTTP 400. Disallowed hosts and origins return 403. The process permits two concurrent runs and returns 429 when busy. Tickets live for up to ten minutes, with a 256-entry in-memory limit. Process restarts clear them. The decision response acknowledges the review and consumes the ticket. There is no persistent approval audit in this sandbox.
+
+### Reading the evidence
+
+The terminal record separates the review queue (`result`) from statement evidence (`bank_status`). The existing `Excess` queue also handles suspected duplicates. Only `bank_status: over` confirms that linked transfers exceed the invoice total. Try **Duplicate payment** with just one entry of 875. The amounts balance, but the duplicate claim still needs investigation.
+
+| Bank status | Meaning |
+|---|---|
+| `balanced`, `short`, `over` | Linked entries equal, fall below or exceed the total. |
+| `no_match` | The statement was checked and no linked transfers were found. |
+| `unavailable` | The statement could not be checked. |
+| `unverified_scope` | At least one invoice reference could not be verified, or none was found. |
+
+For the last two states, `received`, `difference` and `transfer_count` are JSON null. An unverified scope also leaves `balance` null. Preserve unknown values when importing a trace.
 
 ## Trade-offs
 
