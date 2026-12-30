@@ -8,6 +8,7 @@ import threading
 import time
 from collections import deque
 from pathlib import Path
+from typing import Literal
 
 import fastapi_offline
 from fastapi import FastAPI, Response
@@ -21,6 +22,7 @@ from starlette.responses import FileResponse, JSONResponse, StreamingResponse
 from starlette.staticfiles import StaticFiles
 
 import investigation as lab
+import studio
 from contracts import Decision, Investigation
 
 LOCAL = os.getenv("PLAYGROUND_OLLAMA") == "1"
@@ -68,6 +70,82 @@ errors = Counter("financeflow_errors", "Failed streams")
 audit = deque(maxlen=50)
 requests = deque()
 logger = logging.getLogger("uvicorn.error")
+
+
+# Separate, short-lived review capabilities for this synthetic lab only.
+reviews = {}
+
+
+def grant(stage):
+    token = secrets.token_urlsafe(24)
+    with lock:
+        if len(reviews) >= 128:
+            reviews.pop(next(iter(reviews)))
+        reviews[token] = (stage, time.monotonic() + 1800)
+    return token
+
+
+def valid(token, stage, consume=False):
+    with lock:
+        item = reviews.get(token)
+        if not item or item[0] != stage or item[1] < time.monotonic():
+            raise ValueError()
+        if consume:
+            del reviews[token]
+
+
+class Experiment(studio.Replay):
+    action: Literal["replay", "qa", "preview", "approve"] = "replay"
+    token: str = ""
+
+
+@web.get("/studio", include_in_schema=False)
+def studio_page():
+    return FileResponse(ROOT / "studio.html")
+
+
+@web.get("/studio/config")
+def config():
+    return dict(
+        cases=studio.CASES,
+        faults=studio.FAULTS,
+        local=LOCAL,
+        reports=json.loads((ROOT / "evaluations" / "challenge.json").read_text()),
+    )
+
+
+@web.post("/studio/run")
+def experiment(data: Experiment):
+    if (data.local and not LOCAL) or (data.compare and data.action != "replay"):
+        raise ValueError()
+    if not slots.acquire(False):
+        return JSONResponse({"error": "Busy"}, 429)
+    try:
+        if data.action == "approve":
+            valid(data.token, "preview", True)
+            return {"token": grant("approved")}
+        if data.action == "preview":
+            valid(data.token, "failed")
+            return dict(**studio.gate(), token=grant("preview"))
+        approved = data.version == "reviewed"
+        if approved:
+            valid(data.token, "approved")
+        result = (
+            studio.qa(data, approved, data.local)
+            if data.action == "qa"
+            else studio.execute(data, approved)
+        )
+        if (
+            data.action == "qa"
+            and not approved
+            and data.case == "debit"
+            and data.fault == "none"
+            and not result["passed"]
+        ):
+            result["token"] = grant("failed")
+        return result
+    finally:
+        slots.release()
 
 
 @web.get("/docs", include_in_schema=False)

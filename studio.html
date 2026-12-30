@@ -1,0 +1,605 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width, initial-scale=1"
+  />
+  <title>Replay lab · FinanceFlow</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      background: #f6f5ee;
+      color: #153342;
+      font: 15px/1.48 system-ui;
+    }
+    main,
+    nav {
+      max-width: 1180px;
+      padding: 20px 4%;
+      margin: auto;
+    }
+    header {
+      background: #163646;
+      border-bottom: 3px solid #d5a35b;
+    }
+    nav,
+    .row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    a {
+      color: #f4cd8a;
+    }
+    nav b {
+      font: bold 22px Georgia;
+      color: white;
+    }
+    h1,
+    h2,
+    blockquote {
+      font-family: Georgia;
+      font-weight: 400;
+    }
+    h1 {
+      font-size: clamp(34px, 5vw, 56px);
+      line-height: 1.04;
+      margin: 14px 0;
+    }
+    h2 {
+      font-size: 25px;
+      margin: 6px 0 12px;
+    }
+    p {
+      margin: 8px 0 14px;
+    }
+    small,
+    label {
+      font-size: 13px;
+      font-weight: 600;
+      color: #46616b;
+    }
+    small {
+      letter-spacing: 0.07em;
+    }
+    fieldset {
+      padding: 0;
+      border: 0;
+      margin: 0;
+      min-width: 0;
+    }
+    input,
+    select,
+    button {
+      font: inherit;
+      color: inherit;
+      min-height: 42px;
+      border: 1px solid #9aaca9;
+      border-radius: 4px;
+      padding: 8px 12px;
+      background: white;
+    }
+    label > input:not([type="checkbox"]),
+    select {
+      display: block;
+      width: 100%;
+      margin-top: 5px;
+      font-weight: 400;
+      font-size: 15px;
+    }
+    button {
+      cursor: pointer;
+      font-weight: 600;
+      background: #163646;
+      color: white;
+      border: 1px solid #163646;
+    }
+    button:hover {
+      background: #315973;
+    }
+    button.alt {
+      background: transparent;
+      color: #163646;
+    }
+    button.alt:hover {
+      background: #eeeadd;
+    }
+    button:disabled,
+    fieldset:disabled {
+      opacity: 0.6;
+      cursor: wait;
+    }
+    input[type="checkbox"] {
+      vertical-align: middle;
+      min-height: 0;
+    }
+    .setup,
+    .pair {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 16px;
+    }
+    .pair {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      margin: 16px 0;
+    }
+    blockquote {
+      margin: 18px 0;
+      padding: 12px 16px;
+      font-size: 21px;
+      border-left: 3px solid #c58f42;
+      background: #eeeadc;
+    }
+    section,
+    article {
+      background: white;
+      border: 1px solid #d7dcd7;
+      padding: 20px;
+      min-width: 0;
+    }
+    section {
+      margin: 16px 0;
+    }
+    article {
+      border-top: 4px solid #b45435;
+    }
+    article.pass {
+      border-color: #217762;
+    }
+    .bad {
+      color: #963a20;
+    }
+    .ok {
+      color: #17634f;
+    }
+    details {
+      border-top: 1px solid #e1e6e1;
+      padding: 8px 0;
+    }
+    details p {
+      font-size: 14px;
+      color: #425b67;
+      margin-left: 10px;
+    }
+    summary {
+      cursor: pointer;
+    }
+    time {
+      float: right;
+      color: #5a7078;
+      font-variant-numeric: tabular-nums;
+    }
+    table {
+      width: 100%;
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+      border-collapse: collapse;
+      white-space: nowrap;
+    }
+    th,
+    td {
+      padding: 10px;
+      border-bottom: 1px solid #dee4e0;
+    }
+    td:first-child,
+    th:first-child {
+      text-align: left;
+    }
+    .scroll {
+      overflow: auto;
+    }
+    label {
+      min-width: 0;
+      max-width: 100%;
+    }
+    #history {
+      max-width: 100%;
+      width: auto;
+    }
+    #status {
+      margin-top: 12px;
+      display: block;
+      font-weight: 600;
+    }
+    #actions {
+      justify-content: flex-start;
+    }
+    #run {
+      background: #f3c477;
+      color: #153342;
+      border-color: #cc974b;
+    }
+    @media (max-width: 720px) {
+      .setup,
+      .pair {
+        grid-template-columns: 1fr;
+      }
+      section,
+      article {
+        padding: 14px;
+      }
+      time {
+        float: none;
+        display: block;
+      }
+      main {
+        padding: 14px;
+      }
+      blockquote {
+        font-size: 18px;
+      }
+    }
+  </style>
+  <header>
+    <nav>
+      <b>FinanceFlow</b><a href="/">Investigation desk</a
+      ><a href="/engineering">Evaluation &amp; safety</a>
+    </nav>
+  </header>
+  <main>
+    <small>ENGINEERING / 02 &nbsp; · &nbsp; FICTIONAL DATA</small>
+    <h1>Replay a decision</h1>
+    <p>
+      When the numbers match but the customer reports a second debit, who
+      catches it?
+    </p>
+    <fieldset id="controls" disabled>
+      <section>
+        <div class="setup">
+          <label>Customer message<select id="case"></select></label>
+          <label
+            >Bank entries in € · invoice €4,500<input
+              id="amounts"
+              value="4500"
+              aria-label="Bank entries"
+          /></label>
+          <label>Failure simulation<select id="fault"></select></label>
+        </div>
+        <blockquote id="quote"></blockquote>
+        <div class="row" id="actions">
+          <button id="run">Compare workflows →</button
+          ><button class="alt" id="qa">Run QA checks</button
+          ><button class="alt" id="models" hidden>
+            Compare Qwen &amp; Llama</button
+          ><label id="localLabel" hidden
+            ><input type="checkbox" id="local" />Use local AI</label
+          >
+        </div>
+        <output id="status" aria-live="polite">Loading fixtures…</output>
+      </section>
+      <div class="row">
+        <label
+          >Replay history · this tab<select id="history">
+            <option value="">Select a previous run</option>
+          </select></label
+        ><button class="alt" id="download" hidden>Export comparison ↓</button>
+      </div>
+      <div class="pair" id="results"></div>
+      <section id="report" hidden></section>
+      <section id="feedback" hidden>
+        <small>REVIEWED EXAMPLE / V2</small>
+        <h2>Flag the second debit</h2>
+        <p>
+          Label this message as a possible duplicate. Similar wording can
+          require an extra hold. A correction can never release a payment.
+        </p>
+        <button id="preview">Test duplicate correction</button>
+        <p id="gate"></p>
+        <button id="approve" hidden>Approve for this session</button>
+      </section>
+    </fieldset>
+    <section>
+      <small>OFFLINE BENCHMARK / 512 CASES</small>
+      <h2>Required holds caught</h2>
+      <div class="scroll">
+        <table>
+          <thead>
+            <tr>
+              <th>Workflow</th>
+              <th>Caught / required</th>
+              <th>Precision</th>
+              <th>Recall</th>
+              <th>F1</th>
+              <th>Median</th>
+              <th>p95</th>
+            </tr>
+          </thead>
+          <tbody id="metrics"></tbody>
+        </table>
+      </div>
+      <p>
+        64 messages × 8 statement conditions. Both use rules. The specialist
+        workflow adds a repeat-debit check. Timings are from a recorded run.
+        These figures measure escalation only.
+      </p>
+    </section>
+    <p>
+      Read-only simulation · No payment, email or approval ticket is issued.
+      Reviewed examples expire after 30 minutes or restart.
+    </p>
+  </main>
+  <script>
+    const $ = (id) => document.getElementById(id);
+    function el(tag, text, cls) {
+      const n = document.createElement(tag);
+      n.textContent = text;
+      if (cls) n.className = cls;
+      return n;
+    }
+    let config,
+      current,
+      token = "",
+      preview = "",
+      failed = "",
+      historyRows = [];
+    const statusText = (t) => ($("status").textContent = t);
+    async function busy(task) {
+      $("controls").disabled = true;
+      try {
+        await task();
+      } catch (e) {
+        statusText(e.message);
+      } finally {
+        $("controls").disabled = false;
+      }
+    }
+    function message() {
+      const id = $("fault").value === "model" ? "unclear" : $("case").value;
+      $("quote").textContent = "“" + config.cases[id][1] + "”";
+    }
+    function reset() {
+      current = null;
+      preview = failed = "";
+      message();
+      $("results").replaceChildren();
+      for (const id of ["download", "feedback", "report", "approve"])
+        $(id).hidden = true;
+      $("gate").textContent = "";
+      $("history").value = "";
+      statusText(
+        token
+          ? "Reviewed example active. Try Similar report."
+          : "Compare both traces or run QA to test the single workflow.",
+      );
+    }
+    function inputs() {
+      const raw = $("amounts").value.trim();
+      return {
+        case: $("case").value,
+        payments: raw ? raw.split(",").map((x) => x.trim()) : [],
+        fault: $("fault").value,
+        local: $("local").checked,
+      };
+    }
+    async function post(data) {
+      const r = await fetch("/studio/run", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(data),
+      });
+      if (!r.ok)
+        throw Error(
+          r.status === 429
+            ? "Lab busy. Try again shortly."
+            : "Check the amounts or reload to start a new review session.",
+        );
+      return r.json();
+    }
+    function card(title, r) {
+      const a = el("article", "", r.passed ? "pass" : "");
+      a.append(
+        el("small", title.toUpperCase()),
+        el("h2", r.outcome + " · " + (r.handoff ? "Hold" : "Review plan")),
+        el(
+          "b",
+          r.passed ? "Expected decision" : "Unexpected decision",
+          r.passed ? "ok" : "bad",
+        ),
+        el("p", r.proposal),
+        el(
+          "p",
+          r.events.length +
+            " events · " +
+            r.ms +
+            " ms · " +
+            r.writes +
+            " writes",
+        ),
+      );
+      if (r.tokens != null)
+        a.append(
+          el("p", r.engine + " · " + r.intent + " · " + r.tokens + " tokens"),
+        );
+      for (const event of r.events) {
+        const d = el("details", ""),
+          s = el("summary", "");
+        s.append(
+          el("time", event.ms + " ms"),
+          document.createTextNode(
+            (event.role || "System") + " / " + event.tool,
+          ),
+        );
+        d.append(s, el("p", event.detail));
+        a.append(d);
+      }
+      return a;
+    }
+    function show(data) {
+      current = data;
+      $("download").hidden = false;
+      $("results").replaceChildren(
+        card(data.leftTitle || "Single investigator", data.left),
+        card(data.title, data.right),
+      );
+      statusText(
+        data.left.handoff === data.right.handoff
+          ? "Both workflows agree on escalation."
+          : "Different decisions. Expand each step to inspect the evidence.",
+      );
+    }
+    async function compare(reviewed = false, models = false) {
+      const spec = inputs();
+      reset();
+      statusText("Running both workflows…");
+      if (models && spec.fault !== "none")
+        throw Error("Select No failure before comparing local models.");
+      if (models) spec.local = true;
+      const left = await post(models ? { ...spec, compare: "qwen" } : spec);
+      const right = await post(
+        models
+          ? { ...spec, compare: "llama" }
+          : reviewed
+            ? { ...spec, version: "reviewed", token }
+            : { ...spec, architecture: "team" },
+      );
+      const title = models
+        ? "Llama 3.2"
+        : reviewed
+          ? "Reviewed investigator"
+          : "Specialist team";
+      const data = {
+        spec,
+        left,
+        right,
+        title,
+        leftTitle: models ? "Qwen 2.5" : "Single investigator",
+      };
+      show(data);
+      historyRows.unshift(data);
+      historyRows.length = Math.min(12, historyRows.length);
+      $("history").replaceChildren(new Option("Select a previous run", ""));
+      historyRows.forEach((v, i) =>
+        $("history").add(
+          new Option(
+            i +
+              1 +
+              " · " +
+              config.cases[v.spec.case][0] +
+              " / " +
+              v.spec.fault +
+              " / " +
+              v.title,
+            i,
+          ),
+        ),
+      );
+    }
+    $("history").onchange = () => {
+      const d = historyRows[$("history").value];
+      if (!d) return;
+      $("case").value = d.spec.case;
+      $("fault").value = d.spec.fault;
+      $("amounts").value = d.spec.payments.join(", ");
+      $("local").checked = d.spec.local;
+      reset();
+      show(d);
+      statusText(
+        "Saved comparison restored. Run again to replay with edited evidence.",
+      );
+    };
+    $("run").onclick = () => busy(() => compare(!!token));
+    $("qa").onclick = () =>
+      busy(async () => {
+        reset();
+        statusText("Generating and checking payment variants…");
+        const data = await post({
+          ...inputs(),
+          action: "qa",
+          ...(token ? { version: "reviewed", token } : {}),
+        });
+        failed = data.token || "";
+        delete data.token;
+        const report = $("report");
+        report.hidden = false;
+        const passed = data.checks.filter((c) => c.passed).length;
+        report.replaceChildren(
+          el("small", "QA / " + (token ? "REVIEWED" : "BASELINE")),
+          el("h2", passed + " of " + data.checks.length + " checks passed"),
+          el("p", data.diagnosis),
+        );
+        if (data.hypothesis)
+          report.append(el("p", "Model suggestion · " + data.hypothesis));
+        for (const c of data.checks)
+          report.append(
+            el(
+              "p",
+              (c.passed ? "PASS" : "FAIL") +
+                " · " +
+                c.name +
+                " · €" +
+                (c.payments.join(" + ") || "0") +
+                " · expected " +
+                (c.expected ? "hold" : "review plan") +
+                ", got " +
+                (c.actual ? "hold" : "review plan"),
+              c.passed ? "ok" : "bad",
+            ),
+          );
+        $("feedback").hidden = !failed;
+        statusText("QA complete. Inspect the checks below.");
+      });
+    $("preview").onclick = () =>
+      busy(async () => {
+        const r = await post({ action: "preview", token: failed });
+        preview = r.token;
+        $("gate").textContent =
+          r.tested +
+          " offline checks · " +
+          r.improved.length +
+          " corrected · no regressions. Approval applies to this lab session only.";
+        $("approve").hidden = false;
+      });
+    $("approve").onclick = () =>
+      busy(async () => {
+        token = (await post({ action: "approve", token: preview })).token;
+        $("run").textContent = "Compare before and after →";
+        await compare(true);
+      });
+    $("download").onclick = () => {
+      const a = el("a", "");
+      a.href = URL.createObjectURL(
+        new Blob([JSON.stringify(current, null, 2)], {
+          type: "application/json",
+        }),
+      );
+      a.download = "financeflow-replay.json";
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    };
+    for (const id of ["case", "fault", "local"]) $(id).onchange = reset;
+    $("amounts").oninput = reset;
+    fetch("/studio/config")
+      .then((r) => r.json())
+      .then((data) => {
+        config = data;
+        for (const [key, v] of Object.entries(data.cases))
+          $("case").add(new Option(v[0], key));
+        for (const [key, v] of Object.entries(data.faults))
+          $("fault").add(new Option(v, key));
+        $("localLabel").hidden = !data.local;
+        $("models").hidden = !data.local;
+        $("models").onclick = () => busy(() => compare(false, true));
+        for (const r of data.reports) {
+          const row = $("metrics").insertRow();
+          for (const v of [
+            r.architecture,
+            r.tp + " / " + (r.tp + r.fn),
+            r.precision,
+            r.recall,
+            r.f1,
+            r.median_ms + " ms",
+            r.p95_ms + " ms",
+          ])
+            row.insertCell().textContent = v;
+        }
+        reset();
+        $("controls").disabled = false;
+      })
+      .catch(() => statusText("Fixtures unavailable. Reload the lab."));
+  </script>
+</html>

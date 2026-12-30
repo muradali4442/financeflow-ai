@@ -72,6 +72,7 @@ SCENARIOS = {
     ),
 }
 LABELS = {
+    "policy": "Independent policy check",
     "mail": "Read customer message",
     "plan": "Choose investigation path",
     "invoice": "Query invoice ledger",
@@ -167,6 +168,10 @@ class Investigation(TypedDict, total=False):
     adaptive: bool
     route: str
     reason: str
+    comparison: str
+    token_count: int
+    correction: str
+    fault: str
     model_called: bool
     next: str
     event: dict
@@ -225,15 +230,29 @@ def mail(s):
     ):
         engine, intent = "Policy block", "unrelated"
         route = routing.Route("human", "Untrusted instructions detected.")
+    elif s.get("correction"):
+        intent, engine = "duplicate", "Reviewed example"
+        route = routing.Route("human", s["correction"])
     elif s["adaptive"]:
         route = routing.choose(reply, intent, s["model"], s["outage"])
     if route.path == "human" and intent == "payment":
         intent = "unresolved"
     called = route.path == "model"
+    token_count = 0
     if called:
         try:
-            intent = classify(reply)
-            engine = MODEL
+            if s.get("fault") == "model":
+                raise TimeoutError("Simulated inference timeout")
+            if s.get("comparison"):
+                engine = s["comparison"]
+                with inference.time():
+                    answer = infer(reply, engine)
+                token_count = answer["tokens"]
+                tokens.inc(token_count)
+                intent = answer["intent"]
+            else:
+                intent = classify(reply)
+                engine = MODEL
             if s["adaptive"] and intent in ("duplicate", "unrelated"):
                 route = routing.Route(
                     "human", "Model flagged a possible duplicate or unrelated message."
@@ -253,6 +272,7 @@ def mail(s):
             route=route.path,
             reason=route.reason,
             model_called=called,
+            token_count=token_count,
         ),
         f"{route.path.upper()} · {route.reason} · {engine} · {intent} · {', '.join(refs)}",
     )
@@ -504,7 +524,7 @@ def measured(fn):
     return run
 
 
-def build():
+def build(checkpointer=None):
     graph = StateGraph(Investigation)
     for name, fn in TOOLS.items():
         graph.add_node(name, measured(fn))
@@ -514,21 +534,40 @@ def build():
     graph.add_conditional_edges(
         "plan", lambda s: s["next"], [k for k in TOOLS if k != "plan"]
     )
-    return graph.compile()
+    return graph.compile(checkpointer=checkpointer)
 
 
 GRAPH = build()
 
 
-def run(initial):
+def run(initial, graph=GRAPH, checkpoint=False):
     start = time.perf_counter()
     state = initial.copy()
-    for update in GRAPH.stream(
-        state, config={"recursion_limit": 20}, stream_mode="updates"
-    ):
-        for patch in update.values():
-            state.update(patch)
-            yield patch["event"]
+    config = {"recursion_limit": 20}
+    if checkpoint:
+        config["configurable"] = {"thread_id": "isolated-replay"}
+    for step in range(2 if checkpoint else 1):
+        for update in graph.stream(
+            state if step == 0 else None,
+            config=config,
+            stream_mode="updates",
+            interrupt_after=["invoice"] if checkpoint and not step else None,
+        ):
+            for node, patch in update.items():
+                if node == "__interrupt__":
+                    continue
+                state.update(patch)
+                yield patch["event"]
+        if checkpoint and not step:
+            if not graph.get_state(config).next:
+                break
+            yield dict(
+                tool="resume",
+                detail="Worker paused after ledger lookup. Resuming the saved graph without repeating that lookup.",
+                label="Resume checkpoint",
+                ms=0,
+                replan=False,
+            )
     available = not state["outage"] and "entries" in state
     complete = bool(state["invoices"]) and len(state["invoices"]) == len(state["refs"])
     difference = (
@@ -555,6 +594,7 @@ def run(initial):
         route=state["route"],
         reason=state["reason"],
         model_called=state["model_called"],
+        token_count=state["token_count"],
         handoff=handoff,
         tool="done",
         result=state["result"],

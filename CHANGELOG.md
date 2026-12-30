@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Added side-by-side replay, eight failure drills, bounded local QA generation and a session-scoped correction preview.
+- Added a specialist graph and 512-case synthetic escalation comparison to pull request checks.
+
 - Added adaptive routing, an ambiguous email fixture and per-case routing explanations. Escalated cases receive no approval ticket.
 - Published offline and local Qwen replay results with separate request and inference counts.
 - Distinguished unavailable bank data from zero payments and rejected ambiguous email headers.

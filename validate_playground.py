@@ -56,6 +56,28 @@ def validate():
         page.get_by_text("Manual review required", exact=False).wait_for()
         page.goto("http://127.0.0.1:8790/docs")
         page.locator(".opblock").first.wait_for()
+        page.goto("http://127.0.0.1:8790/studio")
+        for width in [320, 1440]:
+            page.set_viewport_size(dict(width=width, height=950))
+            page.locator("#run").click()
+            page.locator("#results article.pass").wait_for()
+            assert page.evaluate("document.documentElement.scrollWidth") <= width
+        page.locator("#qa").click()
+        page.locator("#preview").click()
+        page.locator("#approve").click()
+        page.locator("#results").get_by_text(
+            "Reviewed investigator", exact=False
+        ).wait_for()
+        page.select_option("#case", "similar")
+        page.locator("#run").click()
+        page.locator("#results article.pass").wait_for()
+        with page.expect_download() as exported:
+            page.locator("#download").click()
+        replay = json.loads(exported.value.path().read_text())
+        assert not replay["left"]["passed"] and replay["right"]["passed"]
+        assert "token" not in replay and "ticket" not in replay["right"]
+        page.select_option("#history", "1")
+        assert page.input_value("#case") == "debit"
         assert not errors, errors
         browser.close()
     print("Playground browser checks passed")

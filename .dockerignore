@@ -14,3 +14,8 @@ evaluations/*
 !evaluations/qwen.json
 !evaluations/llama.json
 !routing.py
+!studio.py
+!studio.html
+!specialists.py
+!knowledge.py
+!evaluations/challenge.json
