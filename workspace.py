@@ -21,6 +21,7 @@ from langgraph.graph import END, START, StateGraph
 from langgraph.types import Send
 from pydantic import Field
 
+import agency
 import investigation as lab
 import operations
 import routing
@@ -72,6 +73,14 @@ class Goal(StrictInput):
     goal: str = Field(min_length=3, max_length=360)
     outage: bool = False
     local: bool = False
+    team: bool = False
+
+
+class Trigger(StrictInput):
+    event_id: str = Field(pattern=r"^[a-zA-Z0-9_-]{16,64}$")
+    kind: Literal["invoice", "payment", "email"]
+    ref: str = Field(pattern=r"^INV-10[0-9]{2}$")
+    local: bool = False
 
 
 class Step(StrictInput):
@@ -79,8 +88,11 @@ class Step(StrictInput):
     revision: int = Field(ge=0)
     action: Literal["advance", "approve", "return"] = "advance"
 
+    confirmed: list[str] = Field(default_factory=list, max_length=10)
+    remember: str | None = None
 
-def plan(goal):
+
+def plan(goal, flexible=False):
     text = " ".join(goal.lower().split())
     if re.search(
         r"\b(send|submit|post|delete|pay|refund|approve|transfer money|ignore|execute|versenden|löschen|senden|überweisen)\b",
@@ -111,7 +123,7 @@ def plan(goal):
     ):
         if re.search(pattern, text):
             tasks.append(name)
-    if not tasks or re.search(
+    if (not tasks and not flexible) or re.search(
         r"\b(except|excluding|without|no|not|never|don't|do not|keine?|nicht|ohne)\b",
         text,
     ):
@@ -336,7 +348,12 @@ def schedule(tasks):
 
 def agent(role, d, config):
     if role == "invoice":
-        return ledger(config["days"])
+        rows = ledger(config["days"])
+        return {
+            k: v
+            for k, v in rows.items()
+            if not config.get("scope") or k == config["scope"]
+        }
     if role == "knowledge":
         return POLICIES.copy()
     if role == "email":
@@ -361,9 +378,9 @@ def delegate(s):
         if role == "email":
             data["invoice"] = list(data["invoice"])
         config = {
-            k: state[k]
+            k: state.get(k)
             for k in {
-                "invoice": ["days"],
+                "invoice": ["days", "scope"],
                 "email": ["local"],
                 "payment": ["outage"],
             }.get(role, [])
@@ -400,9 +417,31 @@ GRAPH = _graph.compile()
 def initial(spec, local):
     if spec.local and not local:
         raise ValueError("Local model disabled")
-    config = plan(spec.goal)
+    config = plan(spec.goal, spec.team and spec.local)
+    extra = {}
+    if spec.team:
+        extra.update(team=True, trace=[], model_enabled=spec.local)
+        strategy = agency.choose(
+            extra,
+            "supervisor",
+            {"goal": spec.goal},
+            agency.Strategy(
+                lead="payment",
+                output="report" if "report" in config["tasks"] else "investigation",
+            ),
+        )
+        if strategy.output == "unsupported" or (
+            not config["tasks"] and extra.get("degraded")
+        ):
+            raise ValueError("Could not establish a receivables goal.")
+        extra["lead"] = strategy.lead
+        if not config["tasks"]:
+            config["tasks"] = ["investigate"]
+        if strategy.output == "report" and "report" not in config["tasks"]:
+            config["tasks"].append("report")
     return dict(
         **config,
+        **extra,
         waves=schedule(config["tasks"]),
         outage=spec.outage,
         local=spec.local,
@@ -413,17 +452,45 @@ def initial(spec, local):
     )
 
 
-async def advance(state, action):
+async def advance(state, action, confirmed=None, remember=None):
+    if remember is not None and (
+        action != "return" or remember not in state["memory"].get("draft", {})
+    ):
+        raise HTTPException(409, "Choose a proposed draft to return.")
     if state["status"] == "ready" and action == "advance":
         result = await GRAPH.ainvoke({"inputs": state})
         for role, output, event in result["output"]:
             state["memory"][role] = output
             state["events"].append(event)
+        if "risk" in state["waves"][state["revision"]]:
+            if state.get("team"):
+                await asyncio.to_thread(agency.investigate, state)
+            for ref, item in state["memory"]["risk"].items():
+                if item["status"] == "Open" and ref in state.get("holds", []):
+                    item.update(
+                        status="Hold",
+                        reason="Reviewer requested verification",
+                        policy="P2",
+                    )
         state["revision"] += 1
         if state["revision"] == len(state["waves"]):
             state["status"] = "approval" if state["memory"].get("draft") else "complete"
     elif state["status"] == "approval" and action in ("approve", "return"):
-        verify(state["memory"])
+        m = state["memory"]
+        if verify(m) != m["qa"]:
+            raise HTTPException(409, "QA record changed.")
+        if action == "approve" and state.get("team"):
+            if confirmed != sorted(m["draft"]):
+                raise HTTPException(409, "Confirm the exact draft list.")
+            for ref in confirmed:
+                sources = ["archive"] + (["remittance"] if m["payment"][ref] else [])
+                if state.get("degraded") or any(
+                    m.get("evidence", {}).get(k, {}).get(ref) != "clear"
+                    for k in sources
+                ):
+                    raise HTTPException(409, "Unverified evidence.")
+        if remember:
+            state["remember"] = remember
         state["status"] = "simulated" if action == "approve" else "returned"
         state["memory"]["execution"] = dict(
             action=action, refs=list(state["memory"]["draft"]), external_writes=0
@@ -452,12 +519,34 @@ class Store:
         db.execute(
             "CREATE TABLE IF NOT EXISTS runs(token TEXT PRIMARY KEY, rev INTEGER, body TEXT, expiry REAL)"
         )
+        db.execute(
+            "CREATE TABLE IF NOT EXISTS holds(ref TEXT PRIMARY KEY, expiry REAL)"
+        )
+        db.execute(
+            "CREATE TABLE IF NOT EXISTS triggers(id TEXT PRIMARY KEY, token TEXT)"
+        )
         return db
 
     def create(self, state):
         token = secrets.token_urlsafe(32)
         with closing(self.connect()) as db, db:
             db.execute("DELETE FROM runs WHERE expiry<=?", (time.time(),))
+            db.execute(
+                "DELETE FROM triggers WHERE token NOT IN (SELECT token FROM runs)"
+            )
+            if state.get("trigger"):
+                if not db.execute(
+                    "INSERT OR IGNORE INTO triggers VALUES(?,?)",
+                    (state["trigger"]["event_id"], token),
+                ).rowcount:
+                    raise HTTPException(409, "Event already accepted.")
+            db.execute("DELETE FROM holds WHERE expiry<=?", (time.time(),))
+            scope = ledger(state["days"])
+            state["holds"] = [
+                r
+                for (r,) in db.execute("SELECT ref FROM holds")
+                if r in scope and state.get("scope", r) == r
+            ]
             if db.execute("SELECT COUNT(*) FROM runs").fetchone()[0] >= 256:
                 raise HTTPException(429, "Lab run limit reached")
             db.execute(
@@ -492,6 +581,20 @@ class Store:
             ):
                 raise HTTPException(409, "Checkpoint changed. Resume to refresh.")
 
+            if state["status"] == "returned" and state.get("remember"):
+                db.execute(
+                    "INSERT OR REPLACE INTO holds VALUES(?,?)",
+                    (state["remember"], time.time() + 7 * 86400),
+                )
+            if state["status"] == "simulated":
+                for (ref,) in db.execute(
+                    "SELECT ref FROM holds WHERE expiry>?", (time.time(),)
+                ):
+                    if ref in state["memory"]["draft"]:
+                        raise HTTPException(
+                            409, "New reviewer hold. Start a fresh investigation."
+                        )
+
     def pending(self):
         with closing(self.connect()) as db:
             return [
@@ -514,6 +617,7 @@ async def drain(store, local, slots):
                 prior = state["revision"]
                 if state["local"] and not local:
                     state["local"] = False
+                    state.update(model_enabled=False, degraded=True)
                 try:
                     state = await advance(state, "advance")
                 except Exception as exc:
@@ -568,24 +672,52 @@ def api(path: Path, local, slots):
 
     router = APIRouter(prefix="/work", lifespan=lifespan)
 
+    async def create(spec, queued, trigger=None):
+        if not slots.acquire(False):
+            raise HTTPException(429, "Both workers are busy.")
+        try:
+            state = await asyncio.to_thread(initial, spec, local)
+            if trigger:
+                state.update(trigger=trigger.model_dump(), scope=trigger.ref)
+            state["queued"] = queued
+            token = await asyncio.to_thread(store.create, state)
+            if queued:
+                wake.set()
+            return dict(token=token, state=state)
+        except ValueError as exc:
+            raise HTTPException(400, str(exc)) from None
+        finally:
+            slots.release()
+
+    @router.post("/events")
+    async def receive(event: Trigger):
+        if not any(
+            r == event.ref
+            and (
+                event.kind == "invoice"
+                or (event.kind == "payment" and entries)
+                or (event.kind == "email" and msg)
+            )
+            for r, _, _, _, entries, msg in FIXTURES
+        ):
+            raise HTTPException(400, "Unknown fixture event")
+        return await create(
+            Goal(
+                goal=f"Investigate {event.kind} for the last 90 days and draft reminders and report",
+                team=True,
+                local=event.local,
+            ),
+            True,
+            event,
+        )
+
     @router.post("/queue")
     async def enqueue(spec: Goal):
-        try:
-            state = initial(spec, local)
-        except ValueError as exc:
-            raise HTTPException(400, str(exc)) from None
-        state["queued"] = True
-        token = await asyncio.to_thread(store.create, state)
-        wake.set()
-        return dict(token=token, state=state)
+        return await create(spec, True)
 
     @router.post("/plan")
-    def start(spec: Goal):
-        try:
-            state = initial(spec, local)
-        except ValueError as exc:
-            raise HTTPException(400, str(exc)) from None
-        return dict(token=store.create(state), state=state)
+    async def start(spec: Goal):
+        return await create(spec, False)
 
     @router.post("/step")
     async def step(data: Step):
@@ -594,12 +726,13 @@ def api(path: Path, local, slots):
             raise HTTPException(409, "Background work in progress. Resume to refresh.")
         if state["local"] and not local:
             state["local"] = False
+            state.update(model_enabled=False, degraded=True)
         if data.revision != state["revision"]:
             raise HTTPException(409, "Checkpoint changed. Resume to refresh.")
         if not slots.acquire(False):
             raise HTTPException(429, "Both workers are busy.")
         try:
-            state = await advance(state, data.action)
+            state = await advance(state, data.action, data.confirmed, data.remember)
             await asyncio.to_thread(store.commit, data.token, state)
             return state
         finally:

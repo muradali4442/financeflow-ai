@@ -21,3 +21,4 @@ evaluations/*
 !evaluations/challenge.json
 !workspace.py
 !workspace.html
+!agency.py

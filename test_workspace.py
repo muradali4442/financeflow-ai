@@ -146,3 +146,122 @@ class WorkTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(
                 c.post("/work/plan", json=dict(goal=GOAL, local=True)).status_code, 400
             )
+
+    async def test_collaboration_approval(self):
+        s = await self.finish(self.fresh(team=True))
+        m = s["memory"]
+        self.assertEqual(m["evidence"]["archive"]["INV-1047"], "dispute")
+        self.assertEqual(m["review"]["INV-1047"]["remaining"], 175000)
+        self.assertEqual(sorted(m["draft"]), ["INV-1046", "INV-1048"])
+        with self.assertRaises(HTTPException):
+            await w.advance(s, "approve", ["INV-1046"])
+        broken = copy.deepcopy(s)
+        broken["memory"]["evidence"]["archive"].clear()
+        with self.assertRaises(HTTPException):
+            await w.advance(broken, "approve", sorted(m["draft"]))
+        await w.advance(s, "approve", sorted(m["draft"]))
+        self.assertEqual(m["execution"]["external_writes"], 0)
+
+    async def test_model_cannot_skip_checks(self):
+        import agency as a
+
+        choices = [
+            a.Strategy(lead="email", output="report"),
+            a.Email(request="finish"),
+            a.Payment(request="finish"),
+            a.Critic(verdict="pass"),
+            a.Critic(verdict="pass"),
+        ]
+        with patch("agency.infer", side_effect=[(v, 1) for v in choices]) as model:
+            s = await self.finish(
+                w.initial(
+                    w.Goal(goal="Give me a snapshot of arrears", team=True, local=True),
+                    True,
+                )
+            )
+        self.assertEqual(model.call_count, 5)
+        self.assertEqual(s["trace"][1]["role"], "email")
+        self.assertEqual(s["memory"]["analytics"]["held"], 4)
+        self.assertNotIn("draft", s["memory"])
+        self.assertNotIn("Westbank", str(model.call_args_list))
+        self.assertEqual(sum(t["source"] == "tool" for t in s["trace"]), 2)
+        with self.assertRaises(ValueError):
+            a.Payment.model_validate_json('{"request":"approve"}')
+        with self.assertRaises(ValueError):
+            a.Critic.model_validate_json('{"verdict":"pass","amount":42}')
+
+    async def test_model_failure_blocks_drafts(self):
+        with patch("agency.infer", side_effect=TimeoutError) as model:
+            s = await self.finish(
+                w.initial(w.Goal(goal=GOAL, team=True, local=True), True)
+            )
+        self.assertTrue(s["degraded"])
+        self.assertEqual(model.call_count, 1)
+        self.assertFalse(s["memory"]["draft"])
+
+    async def test_review_memory_and_race(self):
+        async def run():
+            s = self.fresh(team=True)
+            key = self.store.create(s)
+            while s["status"] == "ready":
+                self.store.commit(key, await w.advance(s, "advance"))
+            return key, s
+
+        stale, old = await run()
+        key, s = await run()
+        with self.assertRaises(HTTPException):
+            await w.advance(s, "return", remember="INV-1047")
+        self.store.commit(key, await w.advance(s, "return", remember="INV-1046"))
+        self.store = w.Store(self.store.path)
+        with self.assertRaises(HTTPException):
+            self.store.commit(
+                stale, await w.advance(old, "approve", sorted(old["memory"]["draft"]))
+            )
+        self.assertEqual(self.store.read(stale)["status"], "approval")
+        _, fresh = await run()
+        self.assertEqual(list(fresh["memory"]["draft"]), ["INV-1048"])
+        import time
+
+        with patch("workspace.time.time", return_value=time.time() + 8 * 86400):
+            _, later = await run()
+            self.assertIn("INV-1046", later["memory"]["draft"])
+
+    async def test_event_idempotency(self):
+        app = FastAPI()
+        app.include_router(w.api(self.store.path, False, self.slots))
+        # Deliberately defer lifespan so a restarted worker picks up the event.
+        c = TestClient(app)
+        self.addCleanup(c.close)
+        for i, (kind, ref) in enumerate(
+            [("payment", "INV-1047"), ("email", "INV-1043"), ("invoice", "INV-1046")]
+        ):
+            data = dict(kind=kind, ref=ref, event_id=str(i) * 16)
+            key = c.post("/work/events", json=data).json()["token"]
+            self.assertEqual(c.post("/work/events", json=data).status_code, 409)
+            await w.drain(self.store, False, self.slots)
+            s = self.store.read(key)
+            self.assertEqual(list(s["memory"]["invoice"]), [ref])
+            self.assertEqual(
+                s["status"], "approval" if kind == "invoice" else "complete"
+            )
+            self.assertNotIn("execution", s["memory"])
+
+    async def test_critic_receives_conflict_feedback(self):
+        import agency as a
+
+        def respond(schema, facts):
+            if schema is a.Strategy:
+                return schema(lead="payment", output="report"), 1
+            if schema is a.Critic:
+                return schema(verdict="hold" if "correction" in facts else "pass"), 1
+            return schema(request="archive" if schema is a.Payment else "remittance"), 1
+
+        with patch("agency.infer", side_effect=respond) as model:
+            s = await self.finish(
+                w.initial(w.Goal(goal=GOAL, team=True, local=True), True)
+            )
+        self.assertEqual(model.call_count, 5)
+        self.assertEqual(
+            [x["action"] for x in s["trace"] if x["role"] == "critic"], ["pass", "hold"]
+        )
+        self.assertNotIn("INV-1047", s["memory"]["draft"])

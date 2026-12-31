@@ -9,6 +9,8 @@
 
 Give the team one request to check overdue invoices, investigate conflicting evidence, prepare reminders and summarize the results. The public demo replays fictional evidence in your browser. The local LangGraph backend runs independent tasks in parallel and resumes interrupted work from saved checkpoints.
 
+**[What happens when the AI critic gets it wrong?](docs/collaboration.md)** In the local workspace, enable **Specialist collaboration** to see a payment agent request archived correspondence, a critic reassess evidence and a policy check block an inappropriate €1,750 reminder. Compare the original workflow, deterministic tools and local Qwen in the [paired experiment](docs/collaboration.md#paired-experiment).
+
 ![Parallel invoice, email, payment and review workflows](docs/workspace.png)
 
 **A customer says they paid €4,500. The bank shows €3,000 and €1,500. What should the finance team do next?**

@@ -476,6 +476,28 @@
           padding: 10px 14px;
         }
       }
+      #handoffs {
+        padding: 18px 22px;
+        border-left: 4px solid #19776e;
+        overflow-wrap: anywhere;
+      }
+      #handoffs ol {
+        padding: 0;
+        list-style: none;
+        margin: 8px 0 0;
+      }
+      #handoffs li {
+        display: grid;
+        grid-template-columns: minmax(85px, 1fr) 4fr;
+        gap: 14px;
+        padding: 8px 0;
+        border-top: 1px solid #dfe7ea;
+        font-size: 14px;
+      }
+      #handoffs strong {
+        text-transform: capitalize;
+        color: #12695e;
+      }
     </style>
   </head>
   <body>
@@ -512,13 +534,16 @@ Check overdue invoices from the last 30 days, investigate disputes, draft remind
           <div class="actions">
             <label
               ><input id="outage" type="checkbox" /> Simulate bank outage</label
+            ><label id="teamLabel" hidden
+              ><input type="checkbox" id="team" /> Specialist
+              collaboration</label
             ><label id="ai" hidden
-              ><input type="checkbox" id="local" /> Local Qwen for unclear
-              replies</label
+              ><input type="checkbox" id="local" /> Use local Qwen</label
             >
           </div>
           <div class="actions">
-            <button id="resume" hidden>Resume saved run</button
+            <button id="event" hidden>Simulate payment · INV-1047</button
+            ><button id="resume" hidden>Resume saved run</button
             ><button id="queue" hidden>Run in background</button
             ><button id="step">Step through</button
             ><button id="run" class="primary">Run workflow</button>
@@ -534,6 +559,7 @@ Check overdue invoices from the last 30 days, investigate disputes, draft remind
         <div id="graph"></div>
         <div id="inspect"></div>
       </section>
+      <section id="handoffs" hidden></section>
       <section id="totals" hidden></section>
       <section id="outputs" style="margin-top: 18px">
         <div class="bar row">
@@ -839,6 +865,48 @@ Check overdue invoices from the last 30 days, investigate disputes, draft remind
             simulated: "Simulated approval",
             returned: "Returned",
           }[st] || "Example plan";
+        const log = $("handoffs");
+        log.hidden = !s?.team;
+        log.replaceChildren();
+        if (s?.team) {
+          log.append(
+            el(
+              "b",
+              s.trigger
+                ? "Event investigation · " + s.trigger.ref
+                : "Specialist decisions",
+            ),
+          );
+          const ol = el("ol");
+          for (const step of s.trace) {
+            const row = el("li");
+            const results = Object.entries(step.results || {})
+              .map(([ref, value]) => ref + " " + value)
+              .join(", ");
+            row.append(
+              el("strong", step.role),
+              el(
+                "span",
+                [
+                  step.action,
+                  results,
+                  step.source + (step.ms ? " · " + step.ms + " ms" : ""),
+                ]
+                  .filter(Boolean)
+                  .join("   /   "),
+              ),
+            );
+            ol.append(row);
+          }
+          log.append(ol);
+          if (s.degraded)
+            log.append(
+              el(
+                "b",
+                "Local model unavailable or invalid decision. Reminders blocked.",
+              ),
+            );
+        }
         const g = $("graph");
         g.replaceChildren();
         const svg = document.createElementNS(
@@ -1055,6 +1123,16 @@ Check overdue invoices from the last 30 days, investigate disputes, draft remind
               btn.onclick = () => drive(id);
               a.append(btn);
             }
+          if (s.team && tab === "Drafts") {
+            for (const ref of Object.keys(m.draft)) {
+              const hold = el(
+                "button",
+                "Return batch & hold " + ref + " for 7 days",
+              );
+              hold.onclick = () => drive("return", ref);
+              a.append(hold);
+            }
+          }
         } else if (m.execution)
           a.append(
             el(
@@ -1089,17 +1167,36 @@ Check overdue invoices from the last 30 days, investigate disputes, draft remind
           JSON.stringify({ key, s: demo ? s : null, goal: $("goal").value }),
         );
       }
-      async function drive(action) {
+      async function drive(action, remember = null) {
+        if (
+          action === "approve" &&
+          s.team &&
+          !confirm(
+            "Approve simulation for " +
+              Object.keys(s.memory.draft).join(", ") +
+              "? No messages will be sent.",
+          )
+        )
+          return;
         if (busy) return;
         busy = true;
         draw();
         try {
-          if (action === "queue") {
-            const queued = await api("queue", {
-              goal: $("goal").value,
-              outage: $("outage").checked,
-              local: $("local").checked,
-            });
+          if (action === "queue" || action === "event") {
+            const queued =
+              action === "event"
+                ? await api("events", {
+                    event_id: crypto.randomUUID(),
+                    kind: "payment",
+                    ref: "INV-1047",
+                    local: $("local").checked,
+                  })
+                : await api("queue", {
+                    goal: $("goal").value,
+                    outage: $("outage").checked,
+                    local: $("local").checked,
+                    team: $("team").checked,
+                  });
             key = queued.token;
             s = queued.state;
             save();
@@ -1113,6 +1210,7 @@ Check overdue invoices from the last 30 days, investigate disputes, draft remind
             $("goal").value = prev.goal;
             $("outage").checked = s.outage;
             $("local").checked = s.local;
+            $("team").checked = !!s.team;
             tab = "Evidence";
           } else if (action === "advance" || action === "all") {
             if (s?.status !== "ready") {
@@ -1120,6 +1218,7 @@ Check overdue invoices from the last 30 days, investigate disputes, draft remind
                 goal: $("goal").value,
                 outage: $("outage").checked,
                 local: $("local").checked,
+                team: $("team").checked,
               };
               if (demo) s = snapshotPlan(spec.goal, spec.outage);
               else {
@@ -1149,6 +1248,11 @@ Check overdue invoices from the last 30 days, investigate disputes, draft remind
                 token: key,
                 revision: s.revision,
                 action,
+                remember,
+                confirmed:
+                  action === "approve"
+                    ? Object.keys(s.memory.draft).sort()
+                    : [],
               });
             save();
             selected = "execution";
@@ -1172,7 +1276,8 @@ Check overdue invoices from the last 30 days, investigate disputes, draft remind
           draw();
         }
       }
-      for (const id of ["goal", "outage", "local"]) $(id).oninput = reset;
+      for (const id of ["goal", "outage", "local", "team"])
+        $(id).oninput = reset;
       $("queue").onclick = () => drive("queue");
       $("run").onclick = () => drive("all");
       $("step").onclick = () => drive("advance");
@@ -1200,6 +1305,9 @@ Check overdue invoices from the last 30 days, investigate disputes, draft remind
         $("subtitle").textContent =
           "Explore recorded agent outputs with fictional invoices. This browser replay uses no live AI or external accounts.";
       } else {
+        $("teamLabel").hidden = false;
+        $("event").hidden = false;
+        $("event").onclick = () => drive("event");
         $("queue").hidden = false;
         $("desk").hidden = false;
         $("mode").textContent = "Local workspace · LangGraph";

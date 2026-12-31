@@ -46,6 +46,29 @@ def validate(url="http://127.0.0.1:8790/workspace", capture=False):
         p.locator("#run").click()
         p.get_by_text("Complete", exact=True).wait_for()
         assert p.locator("[data-role=draft]").count() == 0
+        if p.locator("#team").is_visible():
+            p.set_viewport_size(dict(width=1380, height=1080))
+            p.locator("#team").check()
+            p.locator("#goal").fill(
+                "Investigate disputes, draft reminders and report for the last 30 days"
+            )
+            p.locator("#run").click()
+            p.get_by_text("Approval required", exact=True).wait_for()
+            assert "INV-1047 dispute" in p.locator("#handoffs").inner_text()
+            p.get_by_text("Review drafts", exact=True).click()
+            assert p.locator("#body details").count() == 2
+            p.once("dialog", lambda d: d.accept())
+            p.get_by_text("Approve simulation", exact=True).click()
+            p.get_by_text("Simulated approval", exact=True).wait_for()
+            p.locator("#event").click()
+            p.get_by_text("Event investigation · INV-1047", exact=True).wait_for()
+            for _ in range(10):
+                p.locator("#resume").click()
+                if p.locator("#status").inner_text() == "Complete":
+                    break
+                p.wait_for_timeout(150)
+            p.get_by_text("Complete", exact=True).wait_for()
+            assert "INV-1047 pending" in p.locator("#handoffs").inner_text()
         assert not errors, errors
         browser.close()
         print("Workspace passed", url)

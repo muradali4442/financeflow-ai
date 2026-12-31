@@ -2,6 +2,8 @@
 
 [Try the public replay](https://financeflow-agent-workspace.supportiveporcupine8.chatgpt.site) · [Supervisor and roles](../workspace.py) · [Concurrency and approval tests](../test_workspace.py)
 
+[Local specialist collaboration, events and reviewer memory](collaboration.md)
+
 ## A two-minute demonstration
 
 1. Select **Full review** and **Step through**. In the first stage the invoice and policy agents run independently. In the second, the payments and email agents work on the same set of references. Click a node to see its inputs. Edges show stage order.
