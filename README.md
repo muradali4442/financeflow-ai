@@ -5,6 +5,12 @@
 [![Replay suite](https://img.shields.io/badge/synthetic_replays-144-18634d)](docs/benchmarks.md)
 [![Container](https://img.shields.io/badge/Docker-Python_3.12-23527c)](Dockerfile)
 
+**[Try the agent workspace](https://financeflow-agent-workspace.supportiveporcupine8.chatgpt.site)** · [Two-minute walkthrough](docs/workspace.md) · [Agent orchestration](workspace.py)
+
+Give the team one request to check overdue invoices, investigate conflicting evidence, prepare reminders and summarize the results. The public demo replays fictional evidence in your browser. The local LangGraph backend runs independent tasks in parallel and resumes interrupted work from saved checkpoints.
+
+![Parallel invoice, email, payment and review workflows](docs/workspace.png)
+
 **A customer says they paid €4,500. The bank shows €3,000 and €1,500. What should the finance team do next?**
 
 FinanceFlow investigates overdue invoices with Python, LangGraph and an optional local language model. It checks payment evidence, revises the plan when a direct match fails and stops for human review. The browser shows the tools, evidence and elapsed time for every run.

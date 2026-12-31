@@ -23,6 +23,7 @@ from starlette.staticfiles import StaticFiles
 
 import investigation as lab
 import studio
+import workspace
 from contracts import Decision, Investigation
 
 LOCAL = os.getenv("PLAYGROUND_OLLAMA") == "1"
@@ -56,6 +57,20 @@ ROOT = Path(__file__).parent
 web = FastAPI(
     title="FinanceFlow · synthetic investigations", docs_url=None, redoc_url=None
 )
+web.include_router(
+    workspace.api(
+        Path(os.getenv("FLOW_DEMO_STATE", str(ROOT / "local"))) / "work.db",
+        LOCAL,
+        slots,
+    )
+)
+
+
+@web.get("/workspace", include_in_schema=False)
+def workspace_view():
+    return FileResponse(ROOT / "workspace.html")
+
+
 web.mount(
     "/assets", StaticFiles(directory=Path(fastapi_offline.__file__).parent / "static")
 )

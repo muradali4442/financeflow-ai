@@ -4,6 +4,7 @@ services:
     build: .
     ports: ["127.0.0.1:8790:8790"]
     read_only: true
+    volumes: ["runs:/state"]
     tmpfs: ["/tmp:size=64m,mode=1777"]
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
@@ -12,3 +13,5 @@ services:
       interval: 5s
       timeout: 3s
       retries: 10
+volumes:
+  runs:

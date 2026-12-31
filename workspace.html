@@ -1,0 +1,1213 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>FinanceFlow · Agent workspace</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        color: #142d39;
+        font:
+          16px/1.5 -apple-system,
+          BlinkMacSystemFont,
+          "Segoe UI",
+          sans-serif;
+        background: #f4f6f7;
+      }
+      header {
+        background: #112e3b;
+        color: white;
+      }
+      main,
+      nav {
+        width: min(1216px, 93%);
+        margin: auto;
+      }
+      nav,
+      .row,
+      .tools,
+      .brand,
+      .tabs,
+      .actions {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        flex-wrap: wrap;
+      }
+      nav,
+      .row {
+        justify-content: space-between;
+      }
+      nav {
+        min-height: 68px;
+        padding: 12px 0;
+      }
+      .brand {
+        font: bold 23px Georgia;
+        gap: 10px;
+      }
+      .brand i {
+        display: block;
+        width: 26px;
+        height: 26px;
+        background:
+          linear-gradient(to top, #f4c278 48%, transparent 48%) 0 0/6px 100%
+            no-repeat,
+          linear-gradient(to top, #f4c278 78%, transparent 78%) 10px 0/6px 100%
+            no-repeat,
+          linear-gradient(#f4c278, #f4c278) 20px 0/6px 100% no-repeat;
+        transform: skew(-10deg);
+      }
+      a {
+        color: inherit;
+        text-underline-offset: 4px;
+      }
+      nav a {
+        color: #eef5f8;
+        font-size: 14px;
+      }
+      nav span {
+        font-size: 14px;
+        color: #c1d5de;
+      }
+      h1,
+      h2,
+      h3,
+      p {
+        margin: 0;
+      }
+      h1 {
+        font: normal clamp(34px, 4.4vw, 55px) / 1.15 Georgia;
+        letter-spacing: -0.03em;
+      }
+      h2 {
+        font-size: 20px;
+      }
+      h3 {
+        font-size: 16px;
+      }
+      main {
+        padding: 32px 0 50px;
+      }
+      .intro {
+        margin-bottom: 20px;
+      }
+      .intro p {
+        margin-top: 7px;
+        color: #516875;
+      }
+      .eyebrow {
+        font-size: 12px;
+        font-weight: 700;
+        letter-spacing: 1.55px;
+        color: #456371;
+        text-transform: uppercase;
+        margin-bottom: 7px;
+      }
+      button,
+      input,
+      textarea {
+        font: inherit;
+        color: inherit;
+      }
+      button {
+        background: white;
+        border: 1px solid #becbd0;
+        border-radius: 7px;
+        cursor: pointer;
+        padding: 9px 15px;
+        font-weight: 600;
+        font-size: 14px;
+      }
+      button:hover {
+        background: #eef6fa;
+        border-color: #7899a9;
+      }
+      button:disabled {
+        opacity: 0.55;
+        cursor: default;
+      }
+      .primary {
+        color: white;
+        background: #126659;
+        border-color: #126659;
+        min-height: 44px;
+        font-size: 16px;
+      }
+      .primary:hover {
+        color: white;
+        background: #104c43;
+      }
+      button:focus-visible,
+      textarea:focus-visible,
+      a:focus-visible {
+        outline: 3px solid #c88b34;
+        outline-offset: 3px;
+      }
+      section,
+      .panel {
+        background: white;
+        border: 1px solid #d6dfe3;
+        border-radius: 12px;
+      }
+      #composer {
+        padding: 19px 22px 16px;
+        box-shadow: 0 3px 8px #18394a07;
+      }
+      textarea {
+        width: 100%;
+        border: 0;
+        resize: vertical;
+        min-height: 52px;
+        font-size: 18px;
+        line-height: 1.45;
+        display: block;
+        padding: 4px 0;
+        margin: 6px 0 12px;
+      }
+      .preset {
+        border-radius: 20px;
+        font-weight: 500;
+        padding: 5px 12px;
+        color: #3e5a69;
+        background: #f7f9fa;
+        border: 1px solid #dae2e5;
+      }
+      .tools {
+        gap: 7px;
+      }
+      label {
+        font-size: 14px;
+        cursor: pointer;
+      }
+      input {
+        accent-color: #126659;
+        vertical-align: middle;
+      }
+      #notice {
+        font-size: 14px;
+        margin: 12px 0;
+        color: #456375;
+      }
+      #notice.error {
+        color: #a33621;
+        font-weight: 600;
+      }
+      #flow {
+        overflow: hidden;
+      }
+      .bar {
+        padding: 16px 21px;
+        border-bottom: 1px solid #e1e7ea;
+      }
+      .badge {
+        display: inline-block;
+        font-size: 13px;
+        font-weight: 600;
+        padding: 4px 10px;
+        border-radius: 5px;
+        background: #edf2f5;
+        color: #47606c;
+      }
+      .ok {
+        background: #dbf2ea;
+        color: #126150;
+      }
+      .warn {
+        background: #fff0d6;
+        color: #885008;
+      }
+      #graph {
+        display: flex;
+        align-items: stretch;
+        justify-content: space-between;
+        position: relative;
+        padding: 22px 18px;
+        gap: 20px;
+        background:
+          radial-gradient(#d7e1e5 0.85px, transparent 1px) 0 0/15px 15px,
+          #f9fbfc;
+      }
+      .col {
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        gap: 12px;
+        flex: 1;
+        min-width: 0;
+        position: relative;
+        z-index: 1;
+      }
+      .node {
+        display: block;
+        text-align: left;
+        width: 100%;
+        padding: 10px 11px;
+        background: white;
+        border-radius: 8px;
+        box-shadow: 0 2px 4px #18394a08;
+        font-size: 14px;
+        overflow-wrap: anywhere;
+        line-height: 1.4;
+      }
+      .node.done {
+        border-color: #a6cdc3;
+      }
+      .node.active {
+        border-color: #ac6b1a;
+        background: #fff2de;
+      }
+      .node strong {
+        display: block;
+      }
+      .node small {
+        font-size: 12px;
+        color: #4d6877;
+        font-weight: 500;
+      }
+      .node.done small {
+        color: #136b59;
+      }
+      .node[aria-pressed="true"] {
+        box-shadow: 0 0 0 2px #145769;
+      }
+      #lines {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        pointer-events: none;
+      }
+      #inspect {
+        padding: 14px 21px;
+        font-size: 14px;
+        border-top: 1px solid #dce5e9;
+        display: flex;
+        gap: 14px;
+        flex-wrap: wrap;
+      }
+      #inspect span {
+        color: #486675;
+      }
+      #totals {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        margin: 18px 0;
+      }
+      .stat {
+        padding: 15px 21px;
+        border-left: 1px solid #dce5e9;
+      }
+      .stat:first-child {
+        border: 0;
+      }
+      .stat b {
+        display: block;
+        font: normal 31px/1.3 Georgia;
+        font-variant-numeric: tabular-nums;
+      }
+      .stat span,
+      small {
+        font-size: 14px;
+        color: #46616f;
+      }
+      .tabs {
+        gap: 5px;
+      }
+      .tabs button {
+        border: 0;
+        font-size: 15px;
+      }
+      .tabs [aria-selected="true"] {
+        background: #e5f1ef;
+        color: #135b52;
+      }
+      #body {
+        overflow: auto;
+      }
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        white-space: nowrap;
+      }
+      td,
+      th {
+        padding: 12px 20px;
+        border-bottom: 1px solid #e1e8eb;
+        text-align: left;
+        font-size: 14px;
+        font-variant-numeric: tabular-nums;
+      }
+      th {
+        font-weight: 600;
+        color: #4a6471;
+        background: #f8fafb;
+      }
+      td.num,
+      th.num {
+        text-align: right;
+      }
+      details,
+      .pad {
+        padding: 15px 21px;
+      }
+      details + details {
+        border-top: 1px solid #e1e8eb;
+      }
+      summary {
+        cursor: pointer;
+        font-weight: 600;
+      }
+      pre {
+        font: 15px/1.6 inherit;
+        font-family: inherit;
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+      }
+      .sub {
+        color: #4b6571;
+        font-size: 14px;
+      }
+      .pad p + p,
+      details p {
+        margin-top: 10px;
+      }
+      #approval {
+        border-top: 1px solid #d6dfe3;
+        padding: 18px 21px;
+      }
+      footer {
+        margin-top: 18px;
+        color: #496570;
+        font-size: 14px;
+      }
+      [hidden] {
+        display: none !important;
+      }
+      @media (max-width: 960px) {
+        #graph {
+          flex-direction: column;
+          gap: 14px;
+        }
+        .col {
+          flex-direction: row;
+        }
+        .node {
+          text-align: center;
+        }
+        .node strong {
+          display: inline;
+          margin-right: 8px;
+        }
+        .node {
+          padding: 7px;
+        }
+        #graph {
+          padding: 12px;
+        }
+        .bar {
+          gap: 10px;
+        }
+        #totals {
+          grid-template-columns: 1fr 1fr;
+        }
+        .stat:nth-child(odd) {
+          border: none;
+        }
+      }
+      @media (max-width: 560px) {
+        nav {
+          gap: 7px;
+        }
+        nav span {
+          display: none;
+        }
+        .brand {
+          font-size: 20px;
+        }
+        .actions {
+          gap: 8px;
+        }
+        main {
+          padding-top: 18px;
+        }
+        .intro p {
+          font-size: 15px;
+        }
+        #composer,
+        .bar,
+        .stat {
+          padding: 13px;
+        }
+        textarea {
+          font-size: 16px;
+        }
+        .stat b {
+          font-size: 24px;
+        }
+        .tabs button {
+          padding: 7px;
+        }
+        .tools {
+          gap: 5px;
+        }
+        .preset {
+          font-size: 13px;
+        }
+        #inspect {
+          gap: 6px;
+        }
+        .col {
+          gap: 6px;
+        }
+        .node strong {
+          display: block;
+          margin: 0;
+        }
+        .row {
+          gap: 10px;
+        }
+        td,
+        th {
+          padding: 10px 14px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <nav>
+        <div class="brand"><i></i>FinanceFlow</div>
+        <span id="mode"></span>
+        <div class="actions">
+          <a href="/" id="desk" hidden>Investigation desk</a
+          ><a href="https://github.com/muradali4442/financeflow-ai"
+            >Source code</a
+          >
+        </div>
+      </nav>
+    </header>
+    <main>
+      <div class="intro">
+        <div class="eyebrow">Receivables &nbsp; / &nbsp; Fictional data</div>
+        <h1>Agent workspace</h1>
+        <p id="subtitle">
+          Investigate overdue invoices, verify payments and review proposed
+          reminders.
+        </p>
+      </div>
+      <section id="composer">
+        <div class="row">
+          <label for="goal"><b>What should the team do?</b></label>
+          <div class="tools" id="presets"></div>
+        </div>
+        <textarea id="goal" rows="2" maxlength="360" spellcheck="false">
+Check overdue invoices from the last 30 days, investigate disputes, draft reminders and prepare a management report.</textarea
+        >
+        <div class="row">
+          <div class="actions">
+            <label
+              ><input id="outage" type="checkbox" /> Simulate bank outage</label
+            ><label id="ai" hidden
+              ><input type="checkbox" id="local" /> Local Qwen for unclear
+              replies</label
+            >
+          </div>
+          <div class="actions">
+            <button id="resume" hidden>Resume saved run</button
+            ><button id="queue" hidden>Run in background</button
+            ><button id="step">Step through</button
+            ><button id="run" class="primary">Run workflow</button>
+          </div>
+        </div>
+      </section>
+      <p id="notice" role="status" aria-live="polite"></p>
+      <section id="flow">
+        <div class="bar row">
+          <h2>Workflow</h2>
+          <span id="status" class="badge"></span>
+        </div>
+        <div id="graph"></div>
+        <div id="inspect"></div>
+      </section>
+      <section id="totals" hidden></section>
+      <section id="outputs" style="margin-top: 18px">
+        <div class="bar row">
+          <div class="tabs" id="tabs"></div>
+          <button id="export" hidden>Export JSON</button>
+        </div>
+        <div id="body"></div>
+        <div id="approval" hidden></div>
+      </section>
+      <footer>
+        Snapshot dated 31 January 2026 · Simulated decisions only. No emails or
+        accounting entries leave this workspace.
+      </footer>
+    </main>
+    <script>
+      const demo = /*PUBLIC_DATA*/ null;
+      const $ = (id) => document.getElementById(id);
+      function el(tag, text, cls) {
+        const n = document.createElement(tag);
+        if (text != null) n.textContent = text;
+        if (cls) n.className = cls;
+        return n;
+      }
+      const money = (n) =>
+        n == null
+          ? "Unknown"
+          : new Intl.NumberFormat("en-IE", {
+              style: "currency",
+              currency: "EUR",
+            }).format(n / 100);
+      const roles = {
+        supervisor: "Supervisor",
+        invoice: "Invoices",
+        knowledge: "Policy",
+        email: "Email",
+        payment: "Payments",
+        risk: "Risk",
+        review: "Reviewer",
+        analytics: "Analytics",
+        draft: "Drafts",
+        qa: "QA",
+        execution: "Execution",
+      };
+      const explains = {
+        supervisor:
+          "Selects the time window, requested outputs and dependencies.",
+        invoice: "Reads open invoices within the requested overdue window.",
+        knowledge: "Retrieves the three collection policies for the reviewer.",
+        email: "Identifies payment claims, disputes and duplicate warnings.",
+        payment:
+          "Matches statement rows by company, invoice, currency and customer.",
+        risk: "Compares claims and transfers. Flags contradictory evidence.",
+        review: "Checks each proposed decision against policy and evidence.",
+        analytics:
+          "Totals outstanding balances without offsetting excess payments.",
+        draft: "Prepares reminders for eligible balances only.",
+        qa: "Checks totals, recipient scope and draft amounts before approval.",
+        execution: "Records a simulated decision. No external writes.",
+      };
+      const defaults = $("goal").value;
+      let s = null,
+        key = "",
+        busy = false,
+        selected = "supervisor",
+        tab = "Evidence";
+      const storage = "ff-run-v1";
+      const presets = {
+        "Full review": defaults,
+        "Weekly report": "Summarize overdue invoices for the last 7 days.",
+        Drafts: "Prepare reminders for overdue invoices from the last 60 days.",
+      };
+      for (const [title, goal] of Object.entries(presets)) {
+        const b = el("button", title, "preset");
+        b.onclick = () => {
+          $("goal").value = goal;
+          reset();
+        };
+        $("presets").append(b);
+      }
+      function note(text, error = false) {
+        $("notice").textContent = text;
+        $("notice").className = error ? "error" : "";
+      }
+      async function api(path, body) {
+        const res = await fetch(
+          "/work/" + path,
+          body
+            ? {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(body),
+              }
+            : {},
+        );
+        const data = await res.json();
+        if (!res.ok)
+          throw Error(data.detail || data.error || "Try again later.");
+        return data;
+      }
+      function snapshotPlan(goal, outage) {
+        const t = goal.toLowerCase(),
+          nums = t.match(/\d+/g) || [],
+          days = Number(t.match(/(\d+)[ -]*(?:days?|tage[n]?)\b/)?.[1] ?? 30);
+        if (
+          days < 1 ||
+          days > 90 ||
+          nums.length > 1 ||
+          (nums.length && !/\d[ -]*(?:days?|tage[n]?)\b/.test(t)) ||
+          /\b(send|submit|post|delete|pay|refund|approve|ignore|execute|versenden|löschen|senden|überweisen|without|not|never|no|except|excluding|months?|weeks?|before|since|between|older|over|nicht|ohne)\b|[<>]|-\d/.test(
+            t,
+          )
+        )
+          throw Error(
+            "Use one 1–90 day window and request analysis or drafts only.",
+          );
+        const tasks = [];
+        if (
+          /overdue|investigat|invoice|reconcil|payment|dispute|unpaid|receivable|überfällig|rechnung|zahlung|prüf/.test(
+            t,
+          )
+        )
+          tasks.push("investigate");
+        if (/remind|draft|mahnung|erinnerung/.test(t)) tasks.push("draft");
+        if (/report|summar|analys|analyz|bericht|übersicht/.test(t))
+          tasks.push("report");
+        if (!tasks.length)
+          throw Error(
+            "Try a preset or ask for an invoice review, report or reminders.",
+          );
+        const waves = [
+          ["invoice", "knowledge"],
+          ["email", "payment"],
+          ["risk"],
+          ["review"],
+          [
+            ...(tasks.includes("report") ? ["analytics"] : []),
+            ...(tasks.includes("draft") ? ["draft"] : []),
+          ],
+          ["qa"],
+        ].filter((v) => v.length);
+        return {
+          tasks,
+          days,
+          waves,
+          outage,
+          local: false,
+          revision: 0,
+          status: "ready",
+          memory: {},
+          events: [],
+        };
+      }
+      function summarize(rows) {
+        const a = Object.values(rows),
+          count = (status) => a.filter((r) => r.status === status).length;
+        return {
+          count: a.length,
+          open: count("Open"),
+          held: count("Hold"),
+          matched: count("Matched"),
+          outstanding: a.some((x) => x.remaining == null)
+            ? null
+            : a.reduce((v, r) => v + r.remaining, 0),
+        };
+      }
+      function replay(action) {
+        const m = s.memory;
+        if (action !== "advance") {
+          if (s.status !== "approval") throw Error("No approval pending.");
+          m.execution = {
+            action,
+            refs: Object.keys(m.draft),
+            external_writes: 0,
+          };
+          s.events.push({
+            role: "execution",
+            reads: ["draft", "qa"],
+            records: m.execution.refs.length,
+          });
+          s.status = action === "approve" ? "simulated" : "returned";
+          s.revision++;
+          return;
+        }
+        const sample = demo.samples[Number(s.outage)];
+        for (const role of s.waves[s.revision]) {
+          const scoped = Object.entries(sample[role]).filter(
+            ([k]) => sample.invoice[k]?.age <= s.days,
+          );
+          m[role] =
+            role === "knowledge"
+              ? sample.knowledge
+              : role === "analytics"
+                ? summarize(m.review)
+                : role === "qa"
+                  ? {
+                      checked: Object.keys(m.review).length,
+                      drafts: Object.keys(m.draft || {}).length,
+                      writes: 0,
+                    }
+                  : Object.fromEntries(scoped);
+          s.events.push({
+            role,
+            reads: demo.deps[role].filter((k) => k in m),
+            records:
+              m[role].count ?? m[role].checked ?? Object.keys(m[role]).length,
+          });
+        }
+        s.revision++;
+        if (s.revision === s.waves.length)
+          s.status = Object.keys(m.draft || {}).length
+            ? "approval"
+            : "complete";
+      }
+      function inspect(role) {
+        selected = role;
+        const event = s?.events.find((e) => e.role === role);
+        for (const b of document.querySelectorAll(".node"))
+          b.setAttribute("aria-pressed", String(b.dataset.role === role));
+        const info = $("inspect");
+        info.replaceChildren(el("b", roles[role]), el("span", explains[role]));
+        if (event)
+          info.append(
+            el(
+              "span",
+              (event.reads.length
+                ? "Inputs · " + event.reads.map((k) => roles[k]).join(", ")
+                : "Fixture input") +
+                (event.ms != null ? " · " + event.ms + " ms" : ""),
+            ),
+          );
+      }
+      function edges() {
+        const svg = $("lines");
+        if (!svg) return;
+        svg.replaceChildren();
+        const rect = $("graph").getBoundingClientRect(),
+          vertical = innerWidth <= 960,
+          cols = [...document.querySelectorAll(".col")];
+        for (let i = 1; i < cols.length; i++)
+          for (const a of cols[i - 1].children)
+            for (const b of cols[i].children) {
+              const A = a.getBoundingClientRect(),
+                B = b.getBoundingClientRect();
+              const x = (vertical ? A.left + A.width / 2 : A.right) - rect.left,
+                y = (vertical ? A.bottom : A.top + A.height / 2) - rect.top,
+                u = (vertical ? B.left + B.width / 2 : B.left) - rect.left,
+                v = (vertical ? B.top : B.top + B.height / 2) - rect.top;
+              const p = document.createElementNS(svg.namespaceURI, "path");
+              p.setAttribute(
+                "d",
+                vertical
+                  ? "M" +
+                      x +
+                      " " +
+                      y +
+                      " C" +
+                      x +
+                      " " +
+                      (y + v) / 2 +
+                      " " +
+                      u +
+                      " " +
+                      (y + v) / 2 +
+                      " " +
+                      u +
+                      " " +
+                      v
+                  : "M" +
+                      x +
+                      " " +
+                      y +
+                      " C" +
+                      (x + u) / 2 +
+                      " " +
+                      y +
+                      " " +
+                      (x + u) / 2 +
+                      " " +
+                      v +
+                      " " +
+                      u +
+                      " " +
+                      v,
+              );
+              p.setAttribute("fill", "none");
+              p.setAttribute(
+                "stroke",
+                a.classList.contains("done") ? "#41897d" : "#9dafb9",
+              );
+              p.setAttribute("stroke-width", "1.5");
+              svg.append(p);
+            }
+      }
+      window.addEventListener("resize", edges);
+      function draw() {
+        const m = s?.memory || {},
+          st = s?.status;
+        $("status").textContent =
+          {
+            ready: "In progress",
+            approval: "Approval required",
+            complete: "Complete",
+            simulated: "Simulated approval",
+            returned: "Returned",
+          }[st] || "Example plan";
+        const g = $("graph");
+        g.replaceChildren();
+        const svg = document.createElementNS(
+          "http://www.w3.org/2000/svg",
+          "svg",
+        );
+        svg.id = "lines";
+        g.append(svg);
+        const waves = s?.waves || snapshotPlan(defaults, false).waves;
+        for (const wave of [
+          ["supervisor"],
+          ...waves,
+          ...(m.execution ? [["execution"]] : []),
+        ]) {
+          const col = el("div", null, "col");
+          g.append(col);
+          for (const role of wave) {
+            const done = role === "supervisor" ? !!s : role in m;
+            const active =
+              busy && st === "ready" && waves[s.revision]?.includes(role);
+            const b = el(
+              "button",
+              null,
+              "node " + (done ? "done" : active ? "active" : ""),
+            );
+            b.dataset.role = role;
+            const event = s?.events.find((e) => e.role === role);
+            b.append(
+              el("strong", roles[role]),
+              el(
+                "small",
+                done
+                  ? event
+                    ? event.records + " records"
+                    : role === "supervisor"
+                      ? s.days + " days"
+                      : "Recorded"
+                  : active
+                    ? "Working"
+                    : s
+                      ? "Waiting"
+                      : "Planned",
+              ),
+            );
+            b.onclick = () => inspect(role);
+            col.append(b);
+          }
+        }
+        inspect(selected);
+        requestAnimationFrame(edges);
+        $("totals").hidden = !m.analytics;
+        $("totals").replaceChildren();
+        if (m.analytics)
+          for (const [label, n] of [
+            ["Outstanding", money(m.analytics.outstanding)],
+            ["Matched", m.analytics.matched],
+            ["On hold", m.analytics.held],
+            ["Open", m.analytics.open],
+          ]) {
+            const d = el("div", null, "stat");
+            d.append(el("span", label), el("b", n));
+            $("totals").append(d);
+          }
+        $("export").hidden = !s;
+        $("step").textContent = st === "ready" ? "Next step" : "Step through";
+        $("run").textContent = st === "ready" ? "Finish run" : "Run workflow";
+        $("resume").hidden = !sessionStorage.getItem(storage);
+        $("tabs").replaceChildren();
+        for (const name of ["Evidence", "Drafts", "Activity", "Policies"]) {
+          const b = el("button", name);
+          b.setAttribute("aria-selected", String(name === tab));
+          b.onclick = () => {
+            tab = name;
+            draw();
+          };
+          $("tabs").append(b);
+        }
+        const body = $("body");
+        body.replaceChildren();
+        const hint = (t) => body.append(el("p", t, "pad sub"));
+        if (tab === "Evidence") {
+          if (!m.invoice)
+            hint(
+              "Run the workflow to see the invoice ledger, customer messages and transfer evidence.",
+            );
+          else if (!Object.keys(m.invoice).length)
+            hint("No invoices in this time window.");
+          else {
+            const table = document.createElement("table");
+            body.append(table);
+            const h = table.createTHead().insertRow();
+            for (const title of [
+              "Invoice",
+              "Customer",
+              "Age",
+              "Due amount",
+              "Remaining",
+              "Decision",
+              "Reason",
+            ])
+              h.append(el("th", title));
+            for (const [ref, row] of Object.entries(m.invoice)) {
+              const r = table.insertRow(),
+                v = m.review?.[ref] || m.risk?.[ref],
+                entries = m.payment?.[ref];
+              const details = el("details"),
+                summary = el("summary", ref);
+              details.style.padding = "0";
+              details.append(
+                summary,
+                el(
+                  "p",
+                  m.email?.[ref]?.text ||
+                    (!m.email ? "Mailbox pending" : "No message"),
+                ),
+                el(
+                  "p",
+                  !m.payment
+                    ? "Bank pending"
+                    : entries === null
+                      ? "Bank unavailable"
+                      : entries
+                          .map((a) => a.id + " · " + money(a.cents))
+                          .join(", ") || "No transfers",
+                ),
+              );
+              details.style.whiteSpace = "normal";
+              details.style.minWidth = "100px";
+              details.style.maxWidth = "260px";
+              r.insertCell().append(details);
+              for (const val of [
+                row.client,
+                row.age + "d",
+                money(row.cents),
+                money(v?.remaining),
+              ])
+                r.insertCell().textContent = val;
+              r.insertCell().append(
+                el(
+                  "span",
+                  v?.status || "Pending",
+                  "badge " +
+                    (v?.status === "Hold"
+                      ? "warn"
+                      : v?.status === "Matched"
+                        ? "ok"
+                        : ""),
+                ),
+              );
+              r.insertCell().textContent = v
+                ? v.reason + " · " + v.policy
+                : "Awaiting review";
+            }
+          }
+        } else if (tab === "Drafts") {
+          if (!Object.keys(m.draft || {}).length)
+            hint(
+              "No reminder drafts in this run. Request reminders and check the holds.",
+            );
+          for (const [ref, bodyText] of Object.entries(m.draft || {})) {
+            const d = el("details");
+            d.append(
+              el("summary", ref + " · " + m.invoice[ref].client),
+              el("pre", bodyText),
+            );
+            body.append(d);
+          }
+        } else if (tab === "Activity") {
+          if (!s?.events.length) hint("Agent handoffs will appear here.");
+          for (const e of s?.events || [])
+            hint(
+              roles[e.role] +
+                " · " +
+                (e.reads.map((r) => roles[r]).join(", ") || "Source data") +
+                " · " +
+                e.records +
+                " records" +
+                (e.ms != null ? " · " + e.ms + " ms" : ""),
+            );
+        } else {
+          if (!m.knowledge)
+            hint("Start a run to retrieve the collection policy.");
+          for (const [k, v] of Object.entries(m.knowledge || {}))
+            hint(k + " · " + v);
+        }
+        const a = $("approval");
+        a.hidden = st !== "approval" && !m.execution;
+        a.replaceChildren();
+        if (st === "approval") {
+          a.append(
+            el("h3", Object.keys(m.draft).length + " drafts ready for review"),
+            el(
+              "p",
+              "Review the full batch before recording a simulated decision.",
+              "sub",
+            ),
+          );
+          const b = el("button", "Review drafts");
+          b.onclick = () => {
+            tab = "Drafts";
+            draw();
+          };
+          if (tab !== "Drafts") a.append(b);
+          else
+            for (const [id, title] of [
+              ["approve", "Approve simulation"],
+              ["return", "Return batch"],
+            ]) {
+              const btn = el(
+                "button",
+                title,
+                id === "approve" ? "primary" : "",
+              );
+              btn.onclick = () => drive(id);
+              a.append(btn);
+            }
+        } else if (m.execution)
+          a.append(
+            el(
+              "b",
+              st === "simulated"
+                ? "Approval recorded · zero external writes"
+                : "Returned · zero external writes",
+            ),
+          );
+        for (const node of document.querySelectorAll(
+          "#composer button,textarea,input,#approval button",
+        ))
+          node.disabled = busy;
+        if (s?.queued) {
+          $("run").disabled = true;
+          $("step").disabled = true;
+          $("queue").disabled = true;
+        }
+      }
+      function reset() {
+        if (busy) return;
+        s = null;
+        key = "";
+        tab = "Evidence";
+        selected = "supervisor";
+        note("Use a 1–90 day window. Select an agent to inspect its role.");
+        draw();
+      }
+      function save() {
+        sessionStorage.setItem(
+          storage,
+          JSON.stringify({ key, s: demo ? s : null, goal: $("goal").value }),
+        );
+      }
+      async function drive(action) {
+        if (busy) return;
+        busy = true;
+        draw();
+        try {
+          if (action === "queue") {
+            const queued = await api("queue", {
+              goal: $("goal").value,
+              outage: $("outage").checked,
+              local: $("local").checked,
+            });
+            key = queued.token;
+            s = queued.state;
+            save();
+            tab = "Activity";
+          } else if (action === "resume") {
+            const prev = JSON.parse(sessionStorage.getItem(storage));
+            key = prev.key;
+            s = demo
+              ? prev.s
+              : await api("resume", { token: key, revision: 0 });
+            $("goal").value = prev.goal;
+            $("outage").checked = s.outage;
+            $("local").checked = s.local;
+            tab = "Evidence";
+          } else if (action === "advance" || action === "all") {
+            if (s?.status !== "ready") {
+              const spec = {
+                goal: $("goal").value,
+                outage: $("outage").checked,
+                local: $("local").checked,
+              };
+              if (demo) s = snapshotPlan(spec.goal, spec.outage);
+              else {
+                const result = await api("plan", spec);
+                key = result.token;
+                s = result.state;
+              }
+              tab = "Evidence";
+              save();
+            }
+            do {
+              const agents = s.waves[s.revision];
+              selected = agents[0];
+              note("Running " + agents.map((a) => roles[a]).join(" + ") + "…");
+              draw();
+              await new Promise((f) =>
+                requestAnimationFrame(() => requestAnimationFrame(f)),
+              );
+              if (demo) replay("advance");
+              else s = await api("step", { token: key, revision: s.revision });
+              save();
+            } while (action === "all" && s.status === "ready");
+          } else {
+            if (demo) replay(action);
+            else
+              s = await api("step", {
+                token: key,
+                revision: s.revision,
+                action,
+              });
+            save();
+            selected = "execution";
+          }
+          note(
+            s.queued
+              ? "Background job saved. Use Resume saved run to check progress. Approvals always wait for you."
+              : s.status === "ready"
+                ? "Checkpoint saved. Continue with the next stage or finish the run."
+                : s.days +
+                  " days · " +
+                  Object.keys(s.memory.invoice || {}).length +
+                  " invoices · " +
+                  (s.memory.qa?.drafts || 0) +
+                  " drafts · No external writes.",
+          );
+        } catch (e) {
+          note(e.message, true);
+        } finally {
+          busy = false;
+          draw();
+        }
+      }
+      for (const id of ["goal", "outage", "local"]) $(id).oninput = reset;
+      $("queue").onclick = () => drive("queue");
+      $("run").onclick = () => drive("all");
+      $("step").onclick = () => drive("advance");
+      $("resume").onclick = () => drive("resume");
+      $("export").onclick = () => {
+        const a = el("a");
+        a.href = URL.createObjectURL(
+          new Blob(
+            [
+              JSON.stringify(
+                { mode: demo ? "fixture replay" : "local workflow", state: s },
+                null,
+                2,
+              ),
+            ],
+            { type: "application/json" },
+          ),
+        );
+        a.download = "financeflow-workflow.json";
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+      };
+      if (demo) {
+        $("mode").textContent = "Interactive replay · Browser only";
+        $("subtitle").textContent =
+          "Explore recorded agent outputs with fictional invoices. This browser replay uses no live AI or external accounts.";
+      } else {
+        $("queue").hidden = false;
+        $("desk").hidden = false;
+        $("mode").textContent = "Local workspace · LangGraph";
+        api("config")
+          .then((c) => ($("ai").hidden = !c.local))
+          .catch(() => note("Server unavailable.", true));
+      }
+      reset();
+    </script>
+  </body>
+</html>

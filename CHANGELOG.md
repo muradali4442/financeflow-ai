@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Added a multi-task supervisor, scoped LangGraph workers, checkpointed background runs and a simulated batch approval.
+- Published a browser-only replay using synthetic records. Added tests for parallelism, restart, altered drafts and stale decisions.
+
 - Added side-by-side replay, eight failure drills, bounded local QA generation and a session-scoped correction preview.
 - Added a specialist graph and 512-case synthetic escalation comparison to pull request checks.
 

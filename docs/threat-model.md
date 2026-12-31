@@ -12,3 +12,7 @@ The browser reaches a loopback FastAPI service. Its graph reads fixture mail, an
 | Dependency compromise | Pinned workflow actions, CodeQL, Trivy secret and image checks, SBOM, read-only non-root container | Scans cover selected code and image contents. Inspect advisories and history separately. |
 
 Run `make test` for replay, malformed input, origin, expiry, model failure and safety checks. The fixed safety probe returns the evidence trace and records an event in a 50-entry memory buffer. Restarting clears it. Production audit retention requires a separate durable store.
+
+## Batch workspace
+
+The local workspace keeps synthetic stage data in SQLite. A per-run bearer key and revision check protect the run from accidental cross-tab edits. The key stays out of URLs and downloads. Anyone controlling the tab or storage can read the demo records. Role inputs restrict accidental sharing within the graph, without isolating processes. Background runs use the same read-only tools and stop before approval. The [public replay](workspace.md) contains only fixture evidence and browser-local simulation code.
